@@ -1,0 +1,21 @@
+# Security boundaries
+
+Mo Chasa runs as a single Node service with server-side authorization. SQLite is local to that service. Keep it on a restricted persistent volume outside the web root. The browser never receives database credentials.
+
+## Identity
+
+- Passwords require 10–128 characters on registration and reset. New hashes use scrypt with a unique salt, N 65536, r 8 and p 2. Older hashes are accepted for compatibility. Changing the password moves the account to current parameters.
+- Sessions have a 24-hour lifetime. Only token digests are persisted. Production uses Secure, HttpOnly, SameSite=Lax cookies. Serve the frontend and API on the same HTTPS origin. Write requests require JSON and X-Mo. Cross-site browser writes are rejected. There are request size limits, bounded simultaneous password processing, account limits, process-local IP and user limits and a content security policy.
+- Private preview alone offers a 45-second single-use exchange if its gateway prevents cookie persistence. This rotates the session token. The replacement is held in tab storage or memory and can be read by JavaScript on that origin. Never expose preview as the public service. When browser storage is entirely unavailable, a reload needs another sign-in.
+- Generate a recovery code after authenticating with your password. Only its digest is stored. A new code replaces the previous one. Recovery and password changes revoke all sessions. A user with neither the password nor a saved code cannot self-reset. There is no automatic email recovery.
+- Registration uses an email identifier without mailbox verification. Independently verify identity and registration before granting roles. Review privileged accounts and enable verified identity and MFA before opening registration to the public.
+
+## Access and retention
+
+Farm records are scoped to the owner. Staff and administrators can see submitted requests and sender email. Only administrators edit public data and see recent stock movements. The console controls role assignment. Never publish private data in reports or replies. Shop decisions and security events leave an audit trail.
+
+Account offers a private JSON download. Farmer account removal requires the correct email, current password and confirmation. Active bookings and reservations must be settled or cancelled. Removal deletes private rows, requests, password, session and transfer records, and de-identifies the actor in shop history. Former operators' published content remains. Handle retention of archived backups, contact data in free text and browser copies separately.
+
+Browser data can be accessible to other users of the same profile. Device records, bookmarks, selected towns and market quotes remain there after sign-out. Photos are local previews. External links and optional browser speech services have their own privacy terms.
+
+Keep development private. Test browsers use isolated local fixtures with Chromium sandboxing disabled. Never use that configuration to browse third-party sites. Review proxy request limits, logging, privacy, CSRF protections, secrets and access controls independently before public release.

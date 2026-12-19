@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f8ce77"/><stop offset=".55" stop-color="#fff1b5"/></linearGradient>
+<g id="tree"><path fill="#3a5232" d="M-4 0L0-90 5 0Z"/><g fill="#235b39"><circle cy="-66" r="22"/><circle cx="-14" cy="-47" r="19"/><circle cx="14" cy="-48" r="17"/></g><path fill="#5b8334" d="M-30-40Q-39-57-21-65Q-20-90 3-87Q-14-76-8-62Z"/></g>
+<g id="rice" fill="#f3be36"><path d="M0 0Q0-64 32-113Q5-54 4 0M1-24Q-14-59-40-67Q-17-66 1-34M1-14Q20-50 50-49Q25-46 1-5"/><g transform="translate(32 -110) rotate(32)"><ellipse rx="4" ry="10"/><ellipse cx="-6" cy="15" rx="4" ry="9"/><ellipse cx="5" cy="12" rx="4" ry="8"/><ellipse cx="6" cy="29" rx="4" ry="9"/><ellipse cx="-6" cy="33" rx="4" ry="8"/></g></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1000V300H0Z"/><circle cx="720" cy="103" r="65" fill="#fff7cb"/>
+<path fill="#fff3c3" d="M422 76q23-17 36-10q25-42 64-8q30-6 36 10l76 8M783 55q26-13 43-9q40-40 78-2l72 11"/>
+<path fill="#adba6e" d="M0 150Q350 44 507 106T772 130T1000 62V300H0"/>
+<path fill="#749747" d="M0 155Q290 25 590 155Q708 125 800 119T1000 88V300H0"/>
+<path fill="#397644" d="M0 200Q460 87 660 157Q904 98 1000 132V300H0"/>
+<use href="#tree" x="904" y="153"/><use href="#tree" x="951" y="145"/>
+<path fill="#fff1bd" d="M771 156v-36l30-24 71 20v40"/><path fill="#bd5427" d="M755 124l43-33h63l35 33h-74l-24-21-27 21"/><path fill="#79492a" d="M789 157v-26h13v26m25-26h45v25h-45"/>
+<path fill="#c7cc48" d="M0 170Q600 169 1000 145V300H0"/>
+<path fill="#89ab34" d="M0 218Q700 159 1000 160V300H0"/>
+<path fill="#f3ca42" d="M0 275Q600 188 1000 175Q650 200 524 300H0M700 300Q768 220 1000 188Q815 229 804 300M910 300Q910 254 1000 213V300"/>
+<path fill="#346e36" d="M0 300Q420 212 815 193Q535 220 430 300M1000 235Q931 245 812 300H1000"/>
+<use href="#tree" x="548" y="201"/><use href="#tree" x="497" y="210"/>
+<path fill="#154e37" d="M0 0H380Q560 135 478 213T770 300H0M833 300Q900 266 1000 244V300"/>
+<use href="#rice" x="940" y="321"/><use href="#rice" x="990" y="296"/><use href="#rice" x="885" y="345"/>
+<path fill="none" stroke="#43522c" stroke-width="3" d="M601 48q9-3 16 7q4-10 15-12m-7 23q9-3 16 7q4-10 15-12"/>
+</svg>

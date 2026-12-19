@@ -1,0 +1,1754 @@
+import { reportsFromFile } from "./mandi.mjs";
+import { getPref, setPref } from "./storage";
+import { snapshot } from "./local";
+import {
+  AuthForm,
+  Security,
+  signIn,
+  tabSession,
+  api,
+  problem,
+} from "./session";
+import { Market } from "./market";
+import { WeatherPanel } from "./weather";
+import {
+  Picture,
+  Directory,
+  crops,
+  products,
+  sources,
+  photoFor,
+  matches,
+} from "./resources";
+import { Catalogue, Reader, FarmCard, balance } from "./tools";
+import { device } from "./local";
+import React, { useState as state, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Sprout,
+  House,
+  Tractor,
+  ScanLine,
+  Store,
+  Grid2X2,
+  CloudSun,
+  Calculator,
+  ChartNoAxesCombined,
+  Wallet,
+  BookOpen,
+  Landmark,
+  Headphones,
+  Bell,
+  UserRound,
+  ArrowRight,
+  ClipboardList,
+  Wheat,
+  Leaf,
+  Settings,
+  MapPin,
+} from "lucide-react";
+import { labels } from "./labels";
+import { calculate, formulas } from "./math.mjs";
+import "./style.css";
+type Row = Record<string, string | number>;
+type Data = {
+  rows: Row[];
+  movements?: Row[];
+  user?: { email: string; role: string };
+  demo?: boolean;
+  shopConfigured?: boolean;
+};
+const icons: Record<string, typeof House> = {
+  faq: Headphones,
+  activity: BookOpen,
+  home: House,
+  farm: Sprout,
+  scan: ScanLine,
+  shop: Store,
+  more: Grid2X2,
+  weather: CloudSun,
+  calc: Calculator,
+  market: ChartNoAxesCombined,
+  expense: Wallet,
+  machine: Tractor,
+  article: BookOpen,
+  scheme: Landmark,
+  help: Headphones,
+  alert: Bell,
+  account: UserRound,
+  task: ClipboardList,
+  fert: Leaf,
+  seed: Wheat,
+  admin: Settings,
+  requests: ClipboardList,
+  assessment: ScanLine,
+};
+const nav = ["home", "farm", "scan", "shop", "more"],
+  tools = ["weather", "calc", "machine", "market", "expense", "help"],
+  extra = [
+    "faq",
+    "activity",
+    "task",
+    "assessment",
+    "article",
+    "scheme",
+    "alert",
+    "requests",
+  ];
+const fields: Record<string, string> = {
+  farm: "name crop area date location variety soilType waterSource target notes",
+  activity: "fieldId event name date quantity measure notes",
+  task: "fieldId name date status",
+  expense: "fieldId type amount date name",
+  brand: "name phone whatsapp address hours logo",
+  product: "category name pack price stock image",
+  weather: "location date name rain source",
+  market: "location date name price source",
+  article: "name notes date source",
+  scheme: "name notes date source",
+  alert: "name notes date source",
+  help: "notes",
+  booking: "date notes",
+  enquiry: "notes",
+  reservation: "quantity notes",
+  scan: "fieldId crop age part color last spots bugs wilt recent wet wide",
+};
+const choices: Record<string, string[]> = {
+  measure: ["kg", "L", "mm", "bags", "hoursWorked"],
+  event: ["stage", "irrigation", "fert", "soil", "pests", "harvest"],
+  status: ["planned", "done"],
+  category: ["seed", "fert", "machine", "other"],
+  type: ["cost", "income"],
+};
+const optional = [
+  "fieldId",
+  "quantity",
+  "measure",
+  "variety",
+  "waterSource",
+  "soilType",
+  "target",
+  "pack",
+  "image",
+];
+const numeric = "area amount price stock rain age fieldId quantity image".split(
+    " ",
+  ),
+  checks = "spots bugs wilt recent wet wide".split(" ");
+const requestKinds = ["reservation", "booking", "enquiry", "help"];
+function App() {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Asia/Kolkata",
+  });
+  const version = React.useRef(0);
+  const inFlight = React.useRef(false);
+  const [local, Local] = state(false),
+    [records, Records] = state<Row[]>([]);
+  const privateKinds = ["farm", "task", "expense", "assessment", "activity"];
+  async function toggle() {
+    try {
+      Records(await device("state"));
+      setPlot("");
+      setFilter("");
+      Q("");
+      Local(!local);
+      S("");
+      M("");
+    } catch {
+      M("error");
+    }
+  }
+  const [filter, setFilter] = state(""),
+    [plot, setPlot] = state(""),
+    [location, locate] = state(""),
+    [pending, resume] = state("");
+  const [lang, L] = state(
+      [0, 1, 2].includes(Number(getPref("lang") ?? 1))
+        ? Number(getPref("lang") ?? 1)
+        : 1,
+    ),
+    [first, F] = state(!getPref("lang")),
+    [page, P] = state("home"),
+    [data, D] = state<Data>({ rows: [] }),
+    [form, S] = state(""),
+    [row, R] = state<Row>({}),
+    [msg, M] = state(""),
+    [busy, B] = state(false),
+    [offline, O] = state(false),
+    [q, Q] = state(""),
+    [cat, C] = state("all"),
+    [idx, I] = state(0),
+    [result, A] = state(""),
+    [photo, H] = state(""),
+    [report, T] = state<Row>({});
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo);
+    },
+    [photo],
+  );
+  const authPage = ["login", "register", "recover"].includes(form);
+  const t = (k: string) => {
+    const value = Object.hasOwn(labels, k) ? labels[k] : k;
+    return value.split("|")[lang] || value.split("|")[0];
+  };
+  const list = (k: string) =>
+      (local && privateKinds.includes(k) ? records : data.rows).filter(
+        (r) => r.kind === k,
+      ),
+    brand = list("brand")[0] || {},
+    admin = data.user?.role === "admin",
+    operator = admin || data.user?.role === "staff";
+  async function refresh() {
+    const rev = ++version.current;
+    try {
+      const result = await api("state");
+      if (rev !== version.current) return;
+      D(result);
+      O(false);
+    } catch {
+      if (rev !== version.current) return;
+      O(true);
+    }
+  }
+  useEffect(() => {
+    refresh();
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    const update = () => {
+      if (!document.hidden && navigator.onLine) refresh();
+    };
+    const interval = setInterval(update, 60000);
+    window.addEventListener("focus", update);
+    return () => {
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", refresh);
+      window.removeEventListener("focus", update);
+      clearInterval(interval);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = ["en", "or", "hi"][lang];
+  }, [lang]);
+  function go(k: string, field?: Row) {
+    locate(k === "weather" && field ? String(field.location) : "");
+    setPlot(field && k !== "weather" ? String(field.id) : "");
+    setFilter("");
+    resume("");
+    P(k);
+    S("");
+    M("");
+    Q("");
+    C(["machine", "seed", "fert"].includes(k) ? k : "all");
+    A("");
+    T({});
+    H("");
+    scrollTo(0, 0);
+  }
+  function open(k: string, r: Row = {}) {
+    const login =
+      !(local && privateKinds.includes(k)) &&
+      !data.user &&
+      !["register", "login", "scan"].includes(k);
+    resume(login ? k : "");
+    S(login ? "login" : k);
+    R(r);
+    M("");
+    scrollTo(0, 0);
+  }
+  async function send(path: string, d: object) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    B(true);
+    M("");
+    try {
+      if (
+        local &&
+        ((path === "save" && privateKinds.includes(String((d as Row).kind))) ||
+          (path === "remove" && privateKinds.includes(String((d as Row).kind))))
+      ) {
+        Records(await device(path, d as Row));
+        if (form) {
+          Q("");
+          setFilter("");
+          if (plot && Number(plot) !== (d as Row).fieldId) setPlot("");
+          scrollTo(0, 0);
+        }
+        M("recorded");
+        S("");
+        T({});
+        return;
+      }
+      if (path === "auth") {
+        version.current++;
+        const current = await signIn(d);
+        version.current++;
+        D(current);
+        O(false);
+        Local(false);
+        setPlot("");
+        Q("");
+        setFilter("");
+        S(pending);
+        resume("");
+        M("signedIn");
+        scrollTo(0, 0);
+        return;
+      }
+      const response = await api(path, d);
+      if (path === "import") M(response.added ? "recorded" : "alreadyCopied");
+      if (path === "transfer") M(response.added ? "copied" : "alreadyCopied");
+      if (path === "decision") M("updated");
+
+      if (path === "recover") {
+        version.current++;
+        D({ rows: [] });
+        S("login");
+        M("changed");
+        await refresh();
+        return;
+      }
+      if (path === "save" && form) {
+        Q("");
+        setFilter("");
+        if (plot && Number(plot) !== (d as Row).fieldId) setPlot("");
+        scrollTo(0, 0);
+      }
+      S("");
+      if (path === "decision" || path === "import") scrollTo(0, 0);
+      if (path === "save")
+        M(requestKinds.includes(String((d as Row).kind)) ? "sent" : "recorded");
+      T({});
+      if (path === "logout") {
+        version.current++;
+        D({ rows: [] });
+        Local(false);
+        Records([]);
+        go("home");
+      }
+      await refresh();
+    } catch (e) {
+      const reason = problem(e, path);
+      if (reason === "conflict") await refresh();
+      if (reason === "expired") {
+        D({ rows: [] });
+        resume(form);
+        S("login");
+      }
+      M(reason);
+      if (!authPage) scrollTo(0, 0);
+    } finally {
+      inFlight.current = false;
+      B(false);
+    }
+  }
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d: Row = {};
+    for (const [key, v] of new FormData(e.currentTarget))
+      if (String(v).trim())
+        d[key] = numeric.includes(key) ? Number(v) : String(v).trim();
+    if (form === "farm" && d.target && d.target < d.date) {
+      scrollTo(0, 0);
+      return M("invalidDate");
+    }
+    if (!d.quantity && d.quantity !== 0) delete d.measure;
+    if (form === "activity" && d.quantity !== undefined && !d.measure)
+      return M("error");
+    if (form === "scan") {
+      H("");
+      const notes = [
+        d.bugs ? "pest" : "",
+        d.wilt || d.wet ? "water" : "",
+        d.spots ? "spot" : "",
+        "safe",
+      ]
+        .filter(Boolean)
+        .map(t)
+        .join(" ");
+      T({
+        name: String(d.crop),
+        notes,
+        date: today,
+        ...(d.fieldId ? { fieldId: d.fieldId } : {}),
+      });
+      S("");
+      return;
+    }
+    send("save", {
+      kind: form,
+      id: row.id,
+      product: row.product,
+      revision: row.revision,
+      ...d,
+    });
+  }
+  const button = (k: string, action: () => void, cls = "") => (
+    <button key={k} className={cls} onClick={action} disabled={busy}>
+      {t(k)}
+    </button>
+  );
+  function link(k: string) {
+    const Icon = icons[k];
+    return (
+      <button
+        key={k}
+        className={page === k ? "active" : ""}
+        onClick={() => go(k)}
+      >
+        <Icon />
+        {t(k)}
+      </button>
+    );
+  }
+  const grid = (ks: string[]) => <div className="grid">{ks.map(link)}</div>;
+  const search = (
+    <input
+      type="search"
+      aria-label={t("search")}
+      placeholder={t("search")}
+      value={q}
+      onChange={(e) => Q(e.target.value)}
+    />
+  );
+  const fieldName = (id: string | number) =>
+    list("farm").find((r) => r.id === id)?.name || "";
+  const filterRows = (rows: Row[]) =>
+    rows.filter((r) =>
+      matches(
+        q,
+        Object.values(r),
+        labels[r.event],
+        labels[r.status || "pending"],
+        labels[r.kind],
+        fieldName(r.fieldId),
+      ),
+    );
+  const fieldOptions = list("farm").map((f) => (
+    <option key={f.id} value={f.id}>
+      {f.name} · {f.crop}
+    </option>
+  ));
+  function removeField(r: Row) {
+    if (privateKinds.some((k) => list(k).some((item) => item.fieldId === r.id)))
+      return M("linked");
+    if (confirm(t("remove") + "?")) send("remove", { id: r.id, kind: "farm" });
+  }
+  const openRecord = (k: string, r: Row = {}) =>
+    open(k, { ...(plot ? { fieldId: Number(plot) } : {}), ...r });
+  const listing = (k: string) => {
+    const rows = filterRows(list(k)).sort((a, b) =>
+      String(b.date).localeCompare(String(a.date)),
+    );
+    return list(k).length ? (
+      <section>
+        <h2>{t("posted")}</h2>
+        {rows.length ? cards(k, rows) : <p>{t("noMatch")}</p>}
+      </section>
+    ) : null;
+  };
+  function cards(k: string, rows = list(k), manage = false) {
+    return rows.length ? (
+      <div className={k === "farm" ? "cards plots" : "cards"}>
+        {rows.map((r) => {
+          if (k === "farm")
+            return (
+              <FarmCard
+                key={r.id}
+                row={r}
+                t={t}
+                list={list}
+                open={open}
+                show={(view) => go(view, r)}
+                remove={() => removeField(r)}
+                today={today}
+              />
+            );
+          const request = requestKinds.includes(k);
+          const Icon = icons[String(r.category)] || icons[k] || Leaf;
+          return (
+            <article key={r.id}>
+              {[
+                "activity",
+                "assessment",
+                "product",
+                "market",
+                "article",
+                "scheme",
+              ].includes(k) ? (
+                <Picture
+                  index={
+                    k === "activity"
+                      ? ((
+                          {
+                            irrigation: 30,
+                            stage: 24,
+                            soil: 26,
+                            harvest: 0,
+                            fert: 12,
+                            pests: 4,
+                          } as Record<string, number>
+                        )[r.event] ?? 25)
+                      : photoFor(r)
+                  }
+                  alt={String(r.name)}
+                />
+              ) : (
+                <Icon />
+              )}
+              <h3>{r.name || t(k)}</h3>
+              {k === "product" && (
+                <strong>
+                  {r.availability === "ask" ? (
+                    t("askPrice")
+                  ) : (
+                    <>
+                      ₹{r.price} /{" "}
+                      {r.category === "machine"
+                        ? t("day")
+                        : r.pack || t("unit")}
+                    </>
+                  )}
+                </strong>
+              )}
+              {Object.entries(r)
+                .filter(
+                  ([key]) =>
+                    ![
+                      "kind",
+                      "image",
+                      "id",
+                      "name",
+                      "created",
+                      "availability",
+                      "revision",
+                      "reservable",
+                      "expires",
+                      "product",
+                      ...(request ? ["status"] : []),
+                      "logo",
+                      "owner",
+                      ...(k === "product" ? ["price"] : []),
+                    ].includes(key),
+                )
+                .map(([key, value]) => (
+                  <div key={key}>
+                    {t(key)} ·{" "}
+                    {key === "fieldId"
+                      ? fieldName(value)
+                      : choices[key]
+                        ? t(String(value))
+                        : value}
+                  </div>
+                ))}
+              {k === "task" && (
+                <>
+                  {r.status === "planned" && r.date < today && (
+                    <small>{t("overdue")}</small>
+                  )}
+                  {button(
+                    r.status === "planned" ? "finish" : "again",
+                    () =>
+                      send("save", {
+                        ...r,
+                        status: r.status === "planned" ? "done" : "planned",
+                      }),
+                    "solid",
+                  )}
+                </>
+              )}
+              {k === "product" &&
+                !manage &&
+                Number(r.stock) > 0 &&
+                button(
+                  r.category === "machine" ? "booking" : "enquiry",
+                  () =>
+                    open(r.category === "machine" ? "booking" : "enquiry", {
+                      product: r.id,
+                    }),
+                  "solid",
+                )}
+              {request && (
+                <>
+                  <small>
+                    #{r.id} · {r.created} UTC
+                  </small>
+                  <p>
+                    {r.owner} · {t(String(r.status || "pending"))}
+                  </p>
+                  {r.expires && (
+                    <p>
+                      {t("expires")} ·{" "}
+                      {new Date(Number(r.expires)).toLocaleString(
+                        ["en-IN", "or-IN", "hi-IN"][lang],
+                        { timeZone: "Asia/Kolkata" },
+                      )}{" "}
+                      IST
+                    </p>
+                  )}
+                  {operator &&
+                    !r.status &&
+                    (["help", "enquiry"].includes(k) ? (
+                      <form
+                        className="reply"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const d = new FormData(e.currentTarget);
+                          send("decision", {
+                            id: r.id,
+                            status: "accepted",
+                            reply: d.get("reply"),
+                          });
+                        }}
+                      >
+                        <label>
+                          {t("reply")}
+                          <textarea required maxLength={500} name="reply" />
+                        </label>
+                        <button disabled={busy} className="solid">
+                          {t("respond")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            send("decision", { id: r.id, status: "declined" })
+                          }
+                        >
+                          {t("declined")}
+                        </button>
+                      </form>
+                    ) : (
+                      ["accepted", "declined"].map((status) =>
+                        button(status, () =>
+                          send("decision", { id: r.id, status }),
+                        ),
+                      )
+                    ))}
+                  {(!r.status ||
+                    (r.status === "accepted" &&
+                      ["booking", "reservation"].includes(k))) &&
+                    button(
+                      "cancelRequest",
+                      () =>
+                        confirm(t("cancelRequest") + "?") &&
+                        send("decision", { id: r.id, status: "cancelled" }),
+                    )}
+                  {operator &&
+                    r.status === "accepted" &&
+                    ["booking", "reservation"].includes(k) &&
+                    button(
+                      "fulfilled",
+                      () =>
+                        confirm(t("fulfilled") + "?") &&
+                        send("decision", { id: r.id, status: "fulfilled" }),
+                    )}
+                </>
+              )}
+              {(manage || privateKinds.includes(k)) && (
+                <>
+                  {k !== "assessment" && button("edit", () => open(k, r))}
+                  {button(
+                    "remove",
+                    () =>
+                      confirm(t("remove") + "?") &&
+                      send("remove", { id: r.id, kind: k }),
+                  )}
+                </>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    ) : (
+      <p>{t("empty")}</p>
+    );
+  }
+  async function copyDevice() {
+    try {
+      const { deviceId, rows } = await snapshot();
+      if (!rows.length) {
+        M("noLocal");
+        return;
+      }
+      if (
+        confirm(
+          t("copyWarning") + " " + rows.length + " → " + data.user?.email + "?",
+        )
+      )
+        await send("transfer", { deviceId, rows });
+    } catch {
+      M("storageBlocked");
+    }
+  }
+  const auth = (
+    <>
+      {button("login", () => open("login"), "solid")}
+      {button("register", () => open("register"))}
+      {!local && page !== "requests" && button("local", toggle)}
+    </>
+  );
+  const optionalField = (k: string) =>
+    (optional.includes(k) && form !== "reservation") ||
+    (["farm", "booking", "reservation"].includes(form) && k === "notes");
+  const editor = (
+    <form key={form} onSubmit={submit}>
+      <h2>{t(form === "scan" ? "guided" : form)}</h2>
+      {["booking", "enquiry", "reservation"].includes(form) && (
+        <>
+          <h3>{row.name}</h3>
+          <p>{t("requestNotice")}</p>
+        </>
+      )}
+      {requestKinds.includes(form) && data.shopConfigured === false && (
+        <p role="alert">{t("unattended")}</p>
+      )}
+      {form === "reservation" && (
+        <p>
+          ₹{row.price} / {row.pack || t("unit")} · {t("stock")} {row.stock} ·{" "}
+          {t("holdPolicy")}
+        </p>
+      )}
+      {form === "product" && (
+        <label>
+          <input
+            name="reservable"
+            type="checkbox"
+            defaultChecked={row.reservable === "on"}
+          />
+          {t("enableHolds")}
+        </label>
+      )}
+      {["farm", "scan"].includes(form) && (
+        <datalist id="crops">
+          {crops.map(([n, name]) => (
+            <option key={n} value={t(name)} />
+          ))}
+        </datalist>
+      )}
+      {form === "scan" && (
+        <>
+          <label>
+            {t("photo")}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) {
+                  if (
+                    f.size > 8 * 1024 * 1024 ||
+                    !["image/jpeg", "image/png", "image/webp"].includes(f.type)
+                  ) {
+                    e.currentTarget.value = "";
+                    H("");
+                    M("badPhoto");
+                    return;
+                  }
+                  M("");
+                  H(URL.createObjectURL(f));
+                }
+              }}
+            />
+          </label>
+          {photo && (
+            <img
+              onError={() => {
+                H("");
+                M("badPhoto");
+              }}
+              width="180"
+              src={photo}
+              alt={t("photo")}
+            />
+          )}
+        </>
+      )}
+      {fields[form]?.split(" ").map((k) =>
+        k === "fieldId" ? (
+          !fieldOptions.length ? null : (
+            <label key={k}>
+              {t(k)}
+              <select
+                name={k}
+                defaultValue={
+                  row.fieldId ??
+                  (!row.id && fieldOptions.length === 1
+                    ? list("farm")[0].id
+                    : "")
+                }
+              >
+                <option value="">{t("unlink")}</option>
+                {fieldOptions}
+              </select>
+            </label>
+          )
+        ) : k === "image" ? (
+          <label key={k}>
+            {t(k)}
+            <select name="image" defaultValue={row.image ?? ""}>
+              <option value="">{t("auto")}</option>
+              {[...products, ...crops].map(([id, title]) => (
+                <option key={id} value={id}>
+                  {t(String(title))}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label key={k}>
+            {t(k === "date" && form === "farm" ? "sown" : k)}{" "}
+            {optionalField(k) ? <small>({t("optional")})</small> : null}
+            {choices[k] ? (
+              <select name={k} defaultValue={row[k]}>
+                {choices[k].map((v) => (
+                  <option key={v} value={v}>
+                    {t(v)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                list={k === "crop" ? "crops" : undefined}
+                name={k}
+                defaultValue={
+                  row[k] ??
+                  (k === "date"
+                    ? today
+                    : k === "logo"
+                      ? "/icon.png"
+                      : undefined)
+                }
+                type={
+                  checks.includes(k)
+                    ? "checkbox"
+                    : numeric.includes(k)
+                      ? "number"
+                      : k === "target"
+                        ? "date"
+                        : ["email", "password", "date"].includes(k)
+                          ? k
+                          : "text"
+                }
+                max={
+                  form === "reservation" && k === "quantity"
+                    ? row.stock
+                    : undefined
+                }
+                min={
+                  form === "reservation" && k === "quantity"
+                    ? 1
+                    : k === "date" && form === "booking"
+                      ? today
+                      : k === "area"
+                        ? 0.00001
+                        : numeric.includes(k)
+                          ? 0
+                          : undefined
+                }
+                step={
+                  k === "stock" || (form === "reservation" && k === "quantity")
+                    ? 1
+                    : "any"
+                }
+                required={!checks.includes(k) && !optionalField(k)}
+                minLength={1}
+                maxLength={500}
+              />
+            )}
+          </label>
+        ),
+      )}
+      <button className="solid" disabled={busy}>
+        {t(form === "scan" ? "check" : "save")}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          H("");
+          S("");
+          M("");
+          resume("");
+        }}
+      >
+        {t("cancel")}
+      </button>
+    </form>
+  );
+  const hour = new Date().getHours();
+  function faqContent() {
+    const answers = [1, 2, 3, 4].filter((i) =>
+      matches(
+        q,
+        labels["qa" + i],
+        labels["ans" + i],
+        labels[["scan", "fert", "irrigation", "machine"][i - 1]],
+      ),
+    );
+    const guides = crops.filter(([, name, aliases, info]) =>
+      matches(q, name, aliases, info),
+    );
+    return (
+      <>
+        {answers.map((i) => (
+          <details key={i}>
+            <summary>{t("qa" + i)}</summary>
+            {t("ans" + i)}
+          </details>
+        ))}
+        {guides.map(([id, name, , info]) => (
+          <details key={name}>
+            <summary>
+              {t(name)} · {t("farmCheck")}
+            </summary>
+            <Picture index={id} alt={t(name)} />
+            {t(info)}
+          </details>
+        ))}
+        {!answers.length && !guides.length && <p>{t("noMatch")}</p>}
+      </>
+    );
+  }
+  function farmView() {
+    const diary = page === "activity",
+      task = page === "task",
+      expense = page === "expense";
+    const options = diary
+      ? choices.event
+      : task
+        ? choices.status
+        : expense
+          ? choices.type
+          : [];
+    const fieldRecords = list(page).filter(
+      (r) => !plot || String(r.fieldId) === plot,
+    );
+    const entries = filterRows(fieldRecords)
+      .filter(
+        (r) =>
+          !filter ||
+          r.event === filter ||
+          r.status === filter ||
+          r.type === filter,
+      )
+      .sort((a, b) =>
+        task
+          ? Number(a.status === "done") - Number(b.status === "done") ||
+            String(a.date).localeCompare(String(b.date))
+          : String(b.date || b.created).localeCompare(
+              String(a.date || a.created),
+            ),
+      );
+    const shortcuts = diary ? (
+      <>
+        <p>{t("diaryHelp")}</p>
+        <div className="featured diary">
+          {choices.event.map((e, i) => (
+            <button
+              key={e}
+              onClick={() =>
+                openRecord("activity", {
+                  event: e,
+                  name: t(e),
+                  measure: [
+                    "hoursWorked",
+                    "L",
+                    "kg",
+                    "kg",
+                    "hoursWorked",
+                    "kg",
+                  ][i],
+                })
+              }
+            >
+              <Picture index={[24, 30, 12, 26, 4, 0][i]} alt="" />
+              {t(e)}
+            </button>
+          ))}
+        </div>
+      </>
+    ) : null;
+    if (!local && !data.user)
+      return (
+        <>
+          <article className="welcome">
+            <Picture index={diary ? 25 : 24} alt="" />
+            <div>
+              <p>
+                {t(
+                  diary
+                    ? "diaryHelp"
+                    : task
+                      ? "taskHelp"
+                      : expense
+                        ? "costHelp"
+                        : page === "assessment"
+                          ? "scanHelp"
+                          : "farmHelp",
+                )}
+              </p>
+              {auth}
+            </div>
+          </article>
+          {diary && (
+            <div className="filters">
+              {choices.event.map((k) => (
+                <button
+                  key={k}
+                  onClick={() =>
+                    openRecord("activity", { event: k, name: t(k) })
+                  }
+                >
+                  {t(k)}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      );
+    return (
+      <>
+        {page === "farm" && (
+          <>
+            {!list("farm").length && <p>{t("farmHelp")}</p>}
+            {list("farm").length > 0 && (
+              <div className="metrics totals">
+                <div>
+                  {list("farm").length} · {t("fieldId")}
+                </div>
+                <div>
+                  {Number(
+                    list("farm")
+                      .reduce((s, r) => s + Number(r.area), 0)
+                      .toFixed(4),
+                  )}{" "}
+                  {t("acres")}
+                </div>
+                <div>
+                  {t("planned")} ·{" "}
+                  {list("task").filter((r) => r.status === "planned").length}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+        {expense && (
+          <div className="metrics totals">
+            {["income", "cost", "balance"].map((k) => (
+              <div key={k}>
+                {t(k)}
+                <strong>
+                  ₹
+                  {(k === "balance"
+                    ? balance(fieldRecords)
+                    : Math.abs(
+                        balance(fieldRecords.filter((r) => r.type === k)),
+                      )
+                  ).toFixed(2)}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
+        {page === "assessment"
+          ? button("scan", () => openRecord("scan"), "solid")
+          : button("add", () => openRecord(page), "solid")}
+        {shortcuts}
+        {page === "farm" && (
+          <div className="filters">
+            {["task", "activity", "expense", "assessment"].map(link)}
+          </div>
+        )}
+        <div className="bar">
+          {search}
+          {page !== "farm" && fieldOptions.length > 0 && (
+            <select
+              aria-label={t("fieldId")}
+              value={plot}
+              onChange={(e) => setPlot(e.target.value)}
+            >
+              <option value="">
+                {t("all")} · {t("fieldId")}
+              </option>
+              {fieldOptions}
+            </select>
+          )}
+          {options.length > 0 && (
+            <select
+              aria-label={t("type")}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="">{t("all")}</option>
+              {options.map((opt) => (
+                <option key={opt} value={opt}>
+                  {t(opt)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {entries.length ? (
+          cards(page, entries)
+        ) : (
+          <p role="status">{t(q || filter ? "noMatch" : "empty")}</p>
+        )}
+        {page !== "farm" && link("farm")}
+      </>
+    );
+  }
+
+  function content() {
+    if (authPage)
+      return (
+        <AuthForm
+          mode={form}
+          busy={busy}
+          t={t}
+          error={msg === "changed" ? "" : msg}
+          change={(mode) => {
+            M("");
+            S(mode);
+          }}
+          submit={send}
+          cancel={() => {
+            S("");
+            resume("");
+            M("");
+          }}
+          useDevice={
+            privateKinds.includes(pending)
+              ? async () => {
+                  await toggle();
+                  S(pending);
+                  resume("");
+                }
+              : undefined
+          }
+        />
+      );
+    if (form) return editor;
+    switch (page) {
+      case "home":
+        return (
+          <>
+            <div className="line">
+              <h2>
+                {t(hour < 12 ? "morning" : hour < 17 ? "hello" : "evening")},{" "}
+                {data.user?.email.split("@")[0] || "Odisha"}!
+              </h2>
+              <span>
+                <MapPin size={17} /> {list("farm")[0]?.location || "Odisha"}
+              </span>
+            </div>
+            <section className="hero">
+              <h1>{t("guided")}</h1>
+              <button
+                onClick={() => {
+                  go("scan");
+                  open("scan");
+                }}
+              >
+                <ScanLine />
+                {t("scan")}
+                <ArrowRight />
+              </button>
+            </section>
+            <WeatherPanel mini expand={() => go("weather")} t={t} />
+            <h2>{t("quick")}</h2>
+            {grid(tools)}
+            <div className="split">
+              <section>
+                <h2>{t("task")}</h2>
+                {cards(
+                  "task",
+                  list("task")
+                    .filter((r) => r.status === "planned")
+                    .sort((a, b) =>
+                      String(a.date).localeCompare(String(b.date)),
+                    )
+                    .slice(0, 2),
+                )}
+                {button("add", () => open("task"))}
+              </section>
+              <section>
+                <h2>{t("farm")}</h2>
+                {list("farm").length
+                  ? cards("farm", list("farm").slice(0, 1))
+                  : button("add", () => open("farm"), "solid")}
+              </section>
+            </div>
+            <h2>{t("shop")}</h2>
+            <div className="featured">
+              {["fert", "seed", "other", "machine"].map((key, i) => (
+                <button key={key} onClick={() => go(key)}>
+                  <Picture index={[12, 8, 22, 14][i]} alt="" />
+                  {t(key === "machine" ? "rentals" : key)}
+                </button>
+              ))}
+            </div>
+            {["market", "alert"].map((k) =>
+              list(k).length ? (
+                <section key={k}>
+                  <h2>{t(k)}</h2>
+                  {cards(k, list(k).slice(0, 1))}
+                </section>
+              ) : null,
+            )}
+          </>
+        );
+      case "faq":
+        return (
+          <>
+            <input
+              type="search"
+              placeholder={t("search")}
+              value={q}
+              onChange={(e) => Q(e.target.value)}
+            />
+            {"webkitSpeechRecognition" in window &&
+              button("listen", () => {
+                if (!confirm(t("consent"))) return;
+                const Speech = (
+                  window as unknown as {
+                    webkitSpeechRecognition: new () => {
+                      start: () => void;
+                      lang: string;
+                      onresult: (e: {
+                        results: { transcript: string }[][];
+                      }) => void;
+                      onerror: () => void;
+                    };
+                  }
+                ).webkitSpeechRecognition;
+                const speech = new Speech();
+                speech.lang = document.documentElement.lang + "-IN";
+                speech.onresult = (e) => Q(e.results[0][0].transcript);
+                speech.onerror = () => M("error");
+                speech.start();
+              })}
+            {faqContent()}
+          </>
+        );
+      case "more": {
+        const keys = [
+          ...tools,
+          ...extra,
+          "account",
+          ...(admin ? ["admin"] : []),
+        ].filter((k) =>
+          matches(
+            q,
+            labels[k],
+            k,
+            sources[k] || [],
+            k === "article" ? crops : [],
+            k === "faq" ? [1, 2, 3, 4].map((i) => labels["qa" + i]) : [],
+            k === "weather" ? labels.week : "",
+            k === "activity" ? choices.event.map((e) => labels[e]) : [],
+            list(k).map((r) => Object.values(r)),
+          ),
+        );
+        return (
+          <>
+            {search}
+            {keys.length ? (
+              <div className="grid">
+                {keys.map((k) => {
+                  const Icon = icons[k];
+                  return (
+                    <button
+                      key={k}
+                      onClick={() => {
+                        go(k);
+                        if (
+                          q &&
+                          [
+                            "scheme",
+                            "article",
+                            "alert",
+                            "faq",
+                            "market",
+                            "help",
+                            "activity",
+                          ].includes(k) &&
+                          !matches(q, labels[k], k)
+                        )
+                          Q(q);
+                      }}
+                    >
+                      <Icon />
+                      {t(k)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p>{t("noMatch")}</p>
+            )}
+          </>
+        );
+      }
+      case "account":
+        return data.user ? (
+          <>
+            <article className="profile">
+              <h2>{data.user.email}</h2>
+              <p>{t(tabSession() ? "tabOnly" : "signedIn")}</p>
+              {button("copyDevice", copyDevice)}
+              <Security
+                key={data.user.email}
+                deletable={data.user.role === "farmer"}
+                email={data.user.email}
+                deleted={() => {
+                  version.current++;
+                  D({ rows: [] });
+                  go("home");
+                  M("deleted");
+                  refresh();
+                }}
+                t={t}
+                reset={() => {
+                  version.current++;
+                  D({ rows: [] });
+                  S("login");
+                  M("changed");
+                  refresh();
+                }}
+              />
+              <a
+                className="out"
+                download="mo-chasa-data.json"
+                href={
+                  "data:application/json;charset=utf-8," +
+                  encodeURIComponent(
+                    JSON.stringify(
+                      data.rows.filter(
+                        (r) =>
+                          privateKinds.includes(String(r.kind)) ||
+                          r.owner === data.user?.email,
+                      ),
+                    ),
+                  )
+                }
+              >
+                {t("download")}
+              </a>
+            </article>
+            {admin && link("admin")}
+            {link("requests")}
+            {button("logout", () => send("logout", {}))}
+          </>
+        ) : (
+          auth
+        );
+      case "activity":
+      case "farm":
+      case "expense":
+      case "task":
+      case "assessment":
+        return farmView();
+      case "shop":
+      case "machine":
+      case "seed":
+      case "fert":
+      case "other":
+        return (
+          <Catalogue
+            rows={list("product")}
+            brand={brand}
+            open={open}
+            t={t}
+            cat={cat}
+            setCat={C}
+            q={q}
+            onSearch={Q}
+          />
+        );
+      case "weather":
+        return (
+          <>
+            <WeatherPanel t={t} place={location} />
+            {listing("weather")}
+          </>
+        );
+      case "scheme":
+      case "article":
+      case "market":
+      case "alert":
+      case "help":
+        return (
+          <>
+            {page === "help" && button("message", () => open("help"), "solid")}
+            {search}
+            {page === "market" && (
+              <>
+                <Market t={t} q={q} today={today} />
+                {!list("market").length && <p>{t("noPrices")}</p>}
+              </>
+            )}
+            {listing(page)}
+            <Directory
+              key={page}
+              t={t}
+              q={q}
+              page={page}
+              action={(crop) => {
+                go("scan");
+                open("scan", { crop });
+              }}
+            />
+          </>
+        );
+      case "scan":
+        return report.name ? (
+          <article>
+            <Picture index={photoFor(report)} alt={String(report.name)} />
+            <h2>{report.name}</h2>
+            {report.notes}
+            <br />
+            {(local || data.user) &&
+              button("save", () =>
+                send("save", { kind: "assessment", ...report }),
+              )}
+            {!local &&
+              !data.user &&
+              button("saveDevice", async () => {
+                try {
+                  Records(
+                    await device("save", { kind: "assessment", ...report }),
+                  );
+                  Local(true);
+                  T({});
+                  M("recorded");
+                } catch {
+                  M("error");
+                }
+              })}
+            {button("scan", () => open("scan"))}
+          </article>
+        ) : (
+          <>
+            <p>{t("guided")}</p>
+            <div className="cropGrid">
+              {crops.map(([i, name]) => (
+                <button key={i} onClick={() => open("scan", { crop: t(name) })}>
+                  <Picture index={i} alt="" />
+                  {t(name)}
+                </button>
+              ))}
+            </div>
+            {button("scan", () => open("scan"), "solid")}
+          </>
+        );
+      case "requests":
+        return data.user ? (
+          <>
+            {search}
+            <div className="filters">
+              <select
+                aria-label={t("status")}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                {[
+                  "",
+                  "pending",
+                  "accepted",
+                  "declined",
+                  "fulfilled",
+                  "cancelled",
+                  "holdExpired",
+                ].map((v) => (
+                  <option key={v} value={v}>
+                    {t(v || "all")}
+                  </option>
+                ))}
+              </select>
+              {button("refreshList", refresh)}
+            </div>
+            {requestKinds.map((k) => (
+              <section key={k}>
+                <h2>{t(k)}</h2>
+                {cards(
+                  k,
+                  filterRows(list(k)).filter(
+                    (r) => !filter || (r.status || "pending") === filter,
+                  ),
+                )}
+              </section>
+            ))}
+          </>
+        ) : (
+          auth
+        );
+      case "admin":
+        return admin ? (
+          <>
+            {link("requests")}
+            <section className="stock-report">
+              <h2>{t("inventory")}</h2>
+              <p>
+                {t("product")} · {list("product").length}　{t("pending")} ·{" "}
+                {
+                  data.rows.filter(
+                    (r) => requestKinds.includes(String(r.kind)) && !r.status,
+                  ).length
+                }
+              </p>
+              <p>
+                {t("stockValue")} · ₹
+                {list("product")
+                  .reduce(
+                    (sum, r) =>
+                      sum +
+                      (r.category === "machine" || !r.stock
+                        ? 0
+                        : Number(r.price) * Number(r.stock)),
+                    0,
+                  )
+                  .toLocaleString("en-IN")}
+              </p>
+            </section>
+            {[
+              "product",
+              "brand",
+              "alert",
+              "weather",
+              "market",
+              "article",
+              "scheme",
+            ].map((k) => (
+              <details key={k}>
+                <summary>{t(k)}</summary>
+                {button("add", () => open(k))}
+                {k === "market" && <p>{t("mandiFile")}</p>}
+                {["market", "weather"].includes(k) && (
+                  <label>
+                    {t("import")}
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          e.currentTarget.value = "";
+                          if (file.size > 64000) throw Error();
+                          const reports = reportsFromFile(
+                            k,
+                            JSON.parse(await file.text()),
+                            today,
+                          );
+                          if (
+                            !confirm(t("publish") + " " + reports.length + "?")
+                          )
+                            return;
+                          await send("import", {
+                            kind: k,
+                            reports,
+                          });
+                        } catch {
+                          M("error");
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {cards(k, list(k), true)}
+              </details>
+            ))}
+            <details>
+              <summary>{t("movements")}</summary>
+              {data.movements?.map((m) => (
+                <p key={m.id}>
+                  {m.created} UTC · {m.actor}
+                  <br />
+                  <strong>{m.name}</strong> · {t(String(m.reason))}{" "}
+                  {Number(m.delta) > 0 ? "+" : ""}
+                  {m.delta} · {t("stock")} {m.balance}
+                </p>
+              ))}
+            </details>
+          </>
+        ) : (
+          auth
+        );
+      case "calc":
+        return (
+          <form
+            key={idx}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = Array.from(
+                e.currentTarget.querySelectorAll("input"),
+              ).map((i) => i.valueAsNumber);
+              A(String(calculate(idx, values) ?? t("error")));
+            }}
+          >
+            <select
+              aria-label={t("calc")}
+              value={idx}
+              onChange={(e) => {
+                I(+e.target.value);
+                A("");
+              }}
+            >
+              {formulas.map(([name], i) => (
+                <option value={i} key={i}>
+                  {t(String(name))}
+                </option>
+              ))}
+            </select>
+            {String(formulas[idx][1])
+              .split(",")
+              .map((k) => (
+                <label key={k}>
+                  {t(k)}
+                  <input
+                    required
+                    type={["date", "today"].includes(k) ? "date" : "number"}
+                    defaultValue={k === "today" ? today : undefined}
+                    min="0"
+                    step="any"
+                    onChange={() => A("")}
+                  />
+                </label>
+              ))}
+            <p>{String(formulas[idx][2])}</p>
+            <button className="solid">{t("calc")}</button>
+            <output>{result}</output>
+          </form>
+        );
+      default:
+        return null;
+    }
+  }
+  return (
+    <>
+      <header>
+        <div>
+          <b onClick={() => go("home")}>
+            {brand.logo ? (
+              <img width="36" src={String(brand.logo)} alt="" />
+            ) : (
+              <Sprout />
+            )}
+            {brand.name || "Mo Chasa"}
+          </b>
+          <nav>{nav.map(link)}</nav>
+          <select
+            aria-label="Language"
+            value={lang}
+            onChange={(e) => {
+              setPref("lang", e.target.value);
+              L(+e.target.value);
+            }}
+          >
+            {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
+              <option key={i} value={i}>
+                {n}
+              </option>
+            ))}
+          </select>
+          {["alert", "account"].map((k) => {
+            const Icon = icons[k];
+            return (
+              <button key={k} aria-label={t(k)} onClick={() => go(k)}>
+                <Icon />
+              </button>
+            );
+          })}
+        </div>
+      </header>
+      <main>
+        {first && (
+          <section className="choose">
+            <h2>ଭାଷା ବାଛନ୍ତୁ · भाषा चुनें · Choose language</h2>
+            {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
+              <button
+                key={n}
+                className={i === lang ? "solid" : ""}
+                onClick={() => {
+                  L(i);
+                  setPref("lang", String(i));
+                  F(false);
+                }}
+              >
+                {n}
+              </button>
+            ))}
+            {button("continue", () => {
+              setPref("lang", String(lang));
+              F(false);
+            })}
+          </section>
+        )}
+        <div className="line">
+          <small>
+            {offline ? (
+              t("offline")
+            ) : data.demo ? (
+              t("demo")
+            ) : data.user ? (
+              <button className="userlink" onClick={() => go("account")}>
+                {data.user.email}
+              </button>
+            ) : (
+              page !== "account" &&
+              !form && (
+                <button
+                  className="userlink"
+                  onClick={() => {
+                    go("account");
+                    open("login");
+                  }}
+                >
+                  {t("login")}
+                </button>
+              )
+            )}
+          </small>
+          <Reader context={[page, form, lang, !!report.name].join(":")} t={t} />
+        </div>
+        <div id="screen">
+          {page !== "home" && !form && <h1>{t(page)}</h1>}
+          {local && (privateKinds.includes(page) || page === "account") && (
+            <details className="device">
+              <summary>{t("local")}</summary>
+              {t("warning")} {button("leave", toggle)}
+              <a
+                download="mo-chasa.json"
+                href={
+                  "data:application/json;charset=utf-8," +
+                  encodeURIComponent(JSON.stringify(records))
+                }
+              >
+                {t("download")}
+              </a>
+            </details>
+          )}
+          {msg && (!authPage || msg === "changed") && (
+            <p className="notice" role="status">
+              {t(msg)} {msg === "sent" && link("requests")}
+            </p>
+          )}
+          {content()}
+        </div>
+        <footer>
+          {brand.name && (
+            <p>
+              {brand.name} · {brand.address} · {brand.hours}{" "}
+              <a href={"tel:+91" + brand.phone}>{brand.phone}</a>{" "}
+              <a href={"https://wa.me/91" + brand.whatsapp}>WhatsApp</a>
+            </p>
+          )}
+        </footer>
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
