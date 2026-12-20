@@ -305,3 +305,89 @@ Object.assign(labels, {
 });
 
 labels.refreshList = "Refresh|ପୁଣି ଦେଖନ୍ତୁ|ताज़ा करें";
+Object.assign(labels, {
+  overview: "Overview|ସାରାଂଶ|सारांश",
+  inventoryTab: "Inventory|ମଜୁତ|स्टॉक",
+  books: "Sales & expenses|ବିକ୍ରି ଓ ଖର୍ଚ୍ଚ|बिक्री और खर्च",
+  rentalPlan: "Rental calendar|ଭଡ଼ା କ୍ୟାଲେଣ୍ଡର|किराया कैलेंडर",
+  posts: "Shop & updates|ଦୋକାନ ଓ ସୂଚନା|दुकान व सूचनाएँ",
+  reorder: "Low stock alert at|କମ୍ ମଜୁତ ଚେତାବନୀ ସୀମା|कम स्टॉक की सीमा",
+  description: "Product details|ସାମଗ୍ରୀ ବିବରଣୀ|उत्पाद विवरण",
+  thresholdHelp:
+    "Default low stock alert at 5 units. Adjust this for each product.|୫ଟି ଥିଲେ ଚେତାବନୀ। ପ୍ରତି ସାମଗ୍ରୀ ପାଇଁ ବଦଳାନ୍ତୁ।|5 इकाइयों पर चेतावनी। हर उत्पाद की सीमा बदल सकते हैं।",
+  unpriced: "Price needed|ଦର ଆବଶ୍ୟକ|दाम जोड़ें",
+  lowStock: "Low stock|ମଜୁତ କମ୍|कम स्टॉक",
+  inStockLabel: "In stock|ମଜୁତ ଅଛି|उपलब्ध",
+  lowOrOut: "Low or out of stock|କମ୍ ବା ଶେଷ|कम या समाप्त स्टॉक",
+  attention: "Low or empty|କମ୍ ବା ଖାଲି|कम या खाली",
+  stockOverview: "Stock levels|ମଜୁତ ସ୍ଥିତି|स्टॉक स्तर",
+  monthSales: "Sales this month|ଏ ମାସର ବିକ୍ରି|इस महीने की बिक्री",
+  noSales:
+    "Record a sale or complete a pickup or rental to see sales here.|ବିକ୍ରି ଲେଖନ୍ତୁ ବା ଭଡ଼ା କିମ୍ବା ବୁକିଂ ପୂରଣ କରନ୍ତୁ।|बिक्री दर्ज करें या बुकिंग या किराया पूरा करें।",
+  waiting: "Needs a reply|ଉତ୍ତର ବାକି|जवाब बाकी",
+  caughtUp:
+    "No requests waiting for review.|ସମୀକ୍ଷା ପାଇଁ କିଛି ବାକି ନାହିଁ।|समीक्षा के लिए कोई अनुरोध बाकी नहीं।",
+  popularItems: "Most requested|ସବୁଠୁ ଅଧିକ ଅନୁରୋଧ|सबसे ज़्यादा अनुरोध",
+  noRequests:
+    "Product requests will appear here.|ଏଠାରେ ସାମଗ୍ରୀ ଅନୁରୋଧ ଦେଖିବେ।|उत्पाद अनुरोध यहाँ दिखेंगे।",
+  sale: "New sale|ନୂଆ ବିକ୍ରି|नई बिक्री",
+  sales: "Sales|ବିକ୍ରି|बिक्री",
+  purchase: "Purchase|କିଣା|खरीद",
+  overhead: "Shop expense|ଦୋକାନ ଖର୍ଚ୍ଚ|दुकान खर्च",
+  damage: "Stock loss|ମଜୁତ କ୍ଷତି|स्टॉक नुकसान",
+  restock: "Restock|ମଜୁତ ବଢ଼ାନ୍ତୁ|स्टॉक भरें",
+  rental: "Rental|ଭଡ଼ା|किराया",
+  month: "Month|ମାସ|महीना",
+  outstanding: "All unpaid sales|ସବୁ ବାକି ବିକ୍ରି|सभी बकाया बिक्री",
+  due: "Unpaid|ବାକି|बकाया",
+  settle: "Mark paid|ଦେୟ ମିଳିଲା|भुगतान दर्ज करें",
+  paid: "Paid|ଦେୟ ଦିଆଯାଇଛି|भुगतान हुआ",
+  voided: "Voided|ରଦ୍ଦ ହେଲା|निरस्त",
+  void: "Void|ରଦ୍ଦ କରନ୍ତୁ|निरस्त करें",
+  voidHelp:
+    "Void this entry and reverse any stock change?|ଏହି ତଥ୍ୟ ରଦ୍ଦ କରି ମଜୁତ ଫେରାଇବେ?|प्रविष्टि निरस्त कर स्टॉक परिवर्तन उलटें?",
+  receipt: "Receipt|ରସିଦ|रसीद",
+  receiptInfo:
+    "Payment acknowledgement only. This is not a tax invoice.|କେବଳ ଦେୟ ରସିଦ। ଟିକସ ଚାଲାଣ ନୁହେଁ।|केवल भुगतान रसीद। यह टैक्स इनवॉइस नहीं है।",
+  print: "Print or save PDF|ପ୍ରିଣ୍ଟ ବା PDF|प्रिंट या PDF सहेजें",
+  configureFirst:
+    "Enter a price and stock in Inventory for at least one supply first.|ପ୍ରଥମେ ମଜୁତରେ ଗୋଟିଏ ସାମଗ୍ରୀର ଦର ଓ ପରିମାଣ ଦିଅନ୍ତୁ।|पहले स्टॉक में किसी सामान की कीमत और मात्रा भरें।",
+  total: "Total|ମୋଟ|कुल",
+  supplierNote: "Supplier or reference|ଯୋଗାଣକାରୀ ବା ବିବରଣୀ|आपूर्तिकर्ता या विवरण",
+  prevWeek: "Previous week|ଗତ ସପ୍ତାହ|पिछला सप्ताह",
+  nextWeek: "Next week|ଆସନ୍ତା ସପ୍ତାହ|अगला सप्ताह",
+  ownerOnly:
+    "Shop administrator access is required. Sign in with the account your shop configured.|ଦୋକାନ ପରିଚାଳକ ଖାତାରେ ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|दुकान प्रबंधक खाते से साइन इन करें।",
+  budget: "Season budget ₹|ଋତୁ ବଜେଟ୍ ₹|सीज़न बजट ₹",
+  remaining: "Budget left|ବଳକା ବଜେଟ୍|बचा बजट",
+  overBudget: "Over budget|ବଜେଟ୍ ଠାରୁ ଅଧିକ|बजट से अधिक",
+  costPerAcre: "Cost per acre|ଏକର ପିଛା ଖର୍ଚ୍ଚ|प्रति एकड़ खर्च",
+  viewAll: "View all|ସବୁ ଦେଖନ୍ତୁ|सभी देखें",
+  browse: "Visit shop|ଦୋକାନ ଦେଖନ୍ତୁ|दुकान देखें",
+  shopBy: "Shop by category|ବର୍ଗ ଅନୁସାରେ କିଣନ୍ତୁ|श्रेणी से खरीदें",
+  healthCheck: "Check your crop health|ଫସଲର ସ୍ୱାସ୍ଥ୍ୟ ଯାଞ୍ଚ କରନ୍ତୁ|फसल का स्वास्थ्य जाँचें",
+  guidedTag: "Guided check|ସହଜ ଯାଞ୍ଚ|निर्देशित जाँच",
+  scanIntro:
+    "Spot symptoms and learn what to check next.|ଲକ୍ଷଣ ଚିହ୍ନଟ କରି ପରବର୍ତ୍ତୀ ଯାଞ୍ଚ ବିଷୟରେ ଜାଣନ୍ତୁ।|लक्षण पहचानें और अगली जाँच के बारे में जानें।",
+  agenda: "Farm planner|ଖେତ ଯୋଜନା|खेत की योजना",
+  addTask: "Add task|କାମ ଯୋଡ଼ନ୍ତୁ|काम जोड़ें",
+  clearDay:
+    "No tasks or harvests planned for this day.|ଆଜି କାମ ବା ଅମଳ ଯୋଜନା ନାହିଁ।|इस दिन कोई काम या कटाई तय नहीं है।",
+  setFarm: "Start your farm diary|ଚାଷ ଡାଏରୀ ଆରମ୍ଭ କରନ୍ତୁ|अपनी खेती की डायरी शुरू करें",
+  setFarmBody:
+    "Add a field to track sowing, expenses, work and harvest dates together.|ବୁଣା, ଖର୍ଚ୍ଚ, କାମ ଓ ଅମଳ ତାରିଖ ପାଇଁ ଖେତ ଯୋଡ଼ନ୍ତୁ।|बुवाई, खर्च, काम और कटाई की तारीखों के लिए खेत जोड़ें।",
+  addField: "Add field|ଖେତ ଯୋଡ଼ନ୍ତୁ|खेत जोड़ें",
+  rainToday: "Rain today|ଆଜିର ବର୍ଷା|आज की बारिश",
+  windSpeed: "Wind|ପବନ|हवा",
+  overcast: "Cloudy|ମେଘୁଆ|बादल",
+  sunny: "Clear sky|ଆକାଶ ସଫା|साफ़ आसमान",
+  rainNow: "Rain|ବର୍ଷା|बारिश",
+  stormNow: "Thunderstorms|ବଜ୍ରପାତ|गरज के साथ बारिश",
+  partlyCloudy: "Partly cloudy|ଆଂଶିକ ମେଘୁଆ|आंशिक बादल",
+  weatherHelp:
+    "Choose a town or try again for a local forecast.|ସ୍ଥାନ ବାଛନ୍ତୁ ବା ଆଉଥରେ ଚେଷ୍ଟା କରନ୍ତୁ।|स्थान चुनें या फिर कोशिश करें।",
+  calendarFile: "Save to calendar|କ୍ୟାଲେଣ୍ଡରରେ ରଖନ୍ତୁ|कैलेंडर में सहेजें",
+  allMonths: "All months|ସବୁ ମାସ|सभी महीने",
+});
+labels.back = "Back|ପଛକୁ|वापस";
+labels.dueTasks = "Due or overdue tasks|ଆଜିର ଓ ବାକି କାମ|आज के और बकाया काम";

@@ -16,3 +16,10 @@ The operator must verify an account before promotion, publish real stock, supply
 Local authentication uses an email identifier. Supabase, verified email, OAuth, MFA, automatic mandi updates, official programme synchronization, payments, SMS, push, AI disease classification, cloud speech, expert case routing and public hosting are not configured. Some require credentials, licensed datasets, provider review or paid arrangements. No billing has been enabled.
 
 Remaining engineering includes multi-store and batch inventory, advanced accounting, continuous offline sync with conflict resolution, large-dataset pagination and a managed identity migration. Review weather limits, portal status, translations, crop guidance, privacy and accessibility with appropriate specialists before public rollout.
+
+## Farmer and operator dashboard release
+
+- The refreshed home screen includes a local forecast summary, product search under More, favourites in stock and reminders under Local updates. Field budgets, cost per acre, a weekly task and harvest planner, calendar downloads and filtered CSV exports are available with local and account records.
+- /admin has an operator sidebar, stock alerts, request and rental views, sales totals, purchases, stock loss, shop expenses, payment status, printable receipts and inventory and book exports. Completion of new pickups and rentals posts a linked sale. Financial access requires the administrator role.
+- The Compose setup runs a non-root Node service with a named SQLite volume, health check and a loopback host port. Configure a verified administrator on the deployment separately.
+- Receipts acknowledge offline payments. Partial payments, refunds of fulfilled requests, tax calculations, automated billing and accounting profit are outside this release. Inventory tracks totals per listing. No automatic batch expiry or supplier reconciliation is included.

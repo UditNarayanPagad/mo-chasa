@@ -1,0 +1,12 @@
+*
+!package*.json
+!tsconfig.json
+!index.html
+!*.css
+!*.ts
+!*.tsx
+!*.mjs
+!public/
+!public/**
+*.test.mjs
+tests.mjs

@@ -9,3 +9,9 @@ The database uses one local SQLite writer. Device-only records use IndexedDB wit
 Vite emits hashed bundles. version-sw.mjs fingerprints the build to change the worker cache version on release. public/sw.js caches the public shell, local artwork and place directory. It excludes API responses. Selected town forecasts have a separate expiring client cache.
 
 weather-api.mjs handles the MET Norway connection. forecast.mjs aggregates intervals into seven Indian calendar days. mandi.mjs converts reviewed AGMARKNET files without sending account information or file metadata to an external service. See FREE_SERVICES.md.
+
+## Dashboards
+
+The public shell is served at / and /admin. The latter opens an administrator-only screen. Access to commercial operations is enforced on the server. The browser bundle contains no preconfigured accounts. The stock and accounting service uses one SQLite connection. The decision flow calls the ledger inside the same transaction for linked sales. Inventory updates carry a revision to reject stale writes. Paid statuses describe offline payments entered manually.
+
+planner.tsx combines farm targets with dated tasks and exports individual events. reports.ts handles local downloads. Updates are in-app indicators derived from current records and device favourites. They refresh with app state. They do not send email, SMS or push messages.

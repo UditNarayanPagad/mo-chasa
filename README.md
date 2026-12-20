@@ -19,3 +19,11 @@ Use the private HTTPS preview on port 5173 or localhost on the same computer. De
 ## For the operator
 
 Follow [account provisioning](SETUP.md) before collecting requests. In Account → Manage shop, publish real inventory, shop contact details, reports, notices, schemes and articles. Use Requests to reply, approve, decline, cancel or record fulfilment. Check [data sources](FREE_SERVICES.md) and the [API and import format](API.md) before publishing. The 12 illustrated starter entries have no price or stock claim. All images are illustrative.
+
+## New dashboard workflows
+
+- The home screen combines a local weather estimate, humidity, wind, rain total, crop check and shop shortcuts. Search under More also finds products by crop name. Open Local updates for due work, request updates and in-stock favourites.
+- Enter a season budget when adding or editing a field. Linked costs update spending per acre and the remaining budget. The weekly planner shows tasks and expected harvests. Use the calendar icon to download an all-day event to your calendar. Diary, task and expense lists support month filters and CSV downloads.
+- Open **/admin** on the same host or select **Account → Manage shop**. A shop administrator sees pending requests, low stock, popular items, recent sales and the rental calendar. Use Inventory to set prices, descriptions, quantities and low stock thresholds. Stock counts represent available units after approved holds.
+- Sales & expenses records purchases, stock losses, shop costs and over-the-counter sales. A completed reservation or rental produces one unpaid entry. Record payment when collected. Printable receipts acknowledge payment. Tax invoice generation and online payment processing are unavailable.
+- See [deployment](DEPLOYMENT.md) for the Docker and Node options. A new installation has a separate database. The preview account and business records are excluded from the repository.

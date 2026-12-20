@@ -231,14 +231,16 @@ test("Production", async (t) => {
       await p.locator("[name=password]").fill("example-only-123");
       await click("Sign in");
       await click("Manage shop");
-      await p.locator("summary").first().click();
+      assert.equal(new URL(p.url()).pathname, "/admin");
+      await p.reload();
+      await click("Inventory");
       await click("Add");
       await p.locator("[name=name]").fill("Test seed");
       await p.locator("[name=reservable]").check();
       await p.locator("[name=stock]").fill("100");
       await p.locator("[name=price]").fill("20");
       await click("Save");
-      await p.locator("summary").first().click();
+
       await p
         .getByRole("heading", { name: "Test seed", exact: true })
         .waitFor();

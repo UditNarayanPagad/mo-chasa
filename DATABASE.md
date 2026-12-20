@@ -31,3 +31,7 @@ Copy a completed snapshot to a new, empty, restricted directory as farm.db. Neve
     PORT=5191 npm start
 
 The example assumes the current schema. Check record counts, a known test login, ownership, operator roles and inventory privately. Coordinate a maintenance window and stop writes before any production cutover. Keep an intact rollback snapshot and have users regenerate their recovery codes. Device-only data needs a separate export.
+
+## Shop book
+
+The first start of the updated server adds shop_book and indexes to the existing database. A unique operation key protects against retries. A unique request ID prevents a fulfilled booking or reservation being posted twice. The app records future fulfilments starting with this release. Review historical records separately. Paper receipts and CSV downloads may include business information. Limit access, avoid unnecessary personal details in notes and set a retention policy.

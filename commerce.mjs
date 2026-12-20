@@ -1,3 +1,4 @@
+import { ledger } from "./ledger.mjs";
 // Synchronous sections only. Never yield the SQLite connection mid-transaction.
 export function transaction(db, write) {
   db.exec("BEGIN IMMEDIATE");
@@ -35,6 +36,13 @@ export function commerce(app, db) {
     sql(
       "INSERT INTO inventory_log(actor,product,name,delta,balance,reason) VALUES(?,?,?,?,?,?)",
     ).run(actor, product, item.name, delta, item.stock ?? 0, reason);
+  const book = ledger(app, db, {
+    transaction,
+    readProduct,
+    update,
+    log,
+    today,
+  });
   const history = () =>
     sql("SELECT * FROM inventory_log ORDER BY id DESC LIMIT 100").all();
   function adjust(actor, order, sign, reason) {
@@ -127,6 +135,8 @@ export function commerce(app, db) {
         item.revision !== d.revision
       )
         return c.body(null, 409);
+      if (!Number.isSafeInteger(Math.round(item.price * 100) * d.quantity))
+        return c.body(null, 400);
       d.price = item.price;
       d.pack = item.pack;
       d.expires = Date.now() + day;
@@ -212,6 +222,8 @@ export function commerce(app, db) {
           return c.body(null, 409);
         d.price = item.price;
       }
+      if (status === "fulfilled" && !book.fulfilled(id, row.kind, d))
+        return c.body(null, 409);
       if (reply?.trim() && status !== "cancelled") d.reply = reply.trim();
       update(id, { ...d, status });
       sql("INSERT INTO audit(actor,action,record_id) VALUES(?,?,?)").run(

@@ -202,11 +202,15 @@ app.get("/api/state", (c) => {
       "SELECT 1 FROM users WHERE role IN ('admin','staff')",
     ).get(),
     movements: user?.role === "admin" ? shop.history() : undefined,
-    rows: rows.map(({ data, owner, ...r }) => ({
-      ...r,
-      ...JSON.parse(data),
-      owner: requests.includes(r.kind) ? owner : undefined,
-    })),
+    rows: rows.map(({ data, owner, ...r }) => {
+      const fields = JSON.parse(data);
+      if (user?.role !== "admin") delete fields.reorder;
+      return {
+        ...r,
+        ...fields,
+        owner: requests.includes(r.kind) ? owner : undefined,
+      };
+    }),
   });
 });
 const str = z.string().trim().min(1).max(500),
@@ -215,7 +219,9 @@ const str = z.string().trim().min(1).max(500),
 const schemas = {
   product: {
     name: str,
-    price: num,
+    price: num.multipleOf(0.01),
+    reorder: num.int().optional(),
+    description: str.optional(),
     stock: num.int(),
     category: z.enum(["fert", "seed", "machine", "other"]),
     image: z.number().int().min(0).max(35).optional(),
@@ -235,6 +241,7 @@ const schemas = {
     name: str,
     crop: str,
     area: num.positive(),
+    budget: num.positive().optional(),
     date,
     location: str,
     variety: str.optional(),
@@ -397,12 +404,17 @@ app.post("/api/remove", async (c) => {
 });
 if (serveBuild)
   app.use("*", async (c, next) => {
-    if (["/", "/sw.js", "/index.html"].includes(c.req.path))
+    if (
+      ["/", "/sw.js", "/index.html", "/admin", "/admin/"].includes(c.req.path)
+    )
       c.header("Cache-Control", "no-cache");
     if (c.req.path.startsWith("/assets/"))
       c.header("Cache-Control", "public,max-age=31536000,immutable");
     await next();
   });
+if (serveBuild)
+  for (const route of ["/admin", "/admin/"])
+    app.get(route, serveStatic({ path: "./dist/index.html" }));
 if (serveBuild) app.use("*", serveStatic({ root: "./dist" }));
 const vite = serveBuild
   ? null
@@ -424,7 +436,7 @@ const vite = serveBuild
       },
     });
 const api = getRequestListener(app.fetch);
-createServer((req, res) =>
+const server = createServer((req, res) =>
   vite && req.url !== "/healthz" && !req.url.startsWith("/api/")
     ? vite.middlewares(req, res)
     : api(req, res),
@@ -432,3 +444,14 @@ createServer((req, res) =>
   Number(process.env.PORT || 5173),
   preview ? "0.0.0.0" : process.env.HOST || "127.0.0.1",
 );
+
+// Stop accepting requests before closing the database during a rolling restart.
+function shutdown() {
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 9000).unref();
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

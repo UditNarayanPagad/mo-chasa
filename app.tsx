@@ -1,5 +1,21 @@
+import { Admin } from "./admin";
+import { Planner } from "./planner";
+import { exportCsv } from "./reports";
+import {
+  CalendarDays,
+  ChevronRight,
+  ChevronDown,
+  Languages,
+  Plus,
+  Download,
+  Search,
+  ArrowLeft,
+  Sunrise,
+  Sun,
+  Moon,
+} from "lucide-react";
 import { reportsFromFile } from "./mandi.mjs";
-import { getPref, setPref } from "./storage";
+import { readList, getPref, setPref } from "./storage";
 import { snapshot } from "./local";
 import {
   AuthForm,
@@ -18,6 +34,8 @@ import {
   products,
   sources,
   photoFor,
+  productName,
+  cropFor,
   matches,
 } from "./resources";
 import { Catalogue, Reader, FarmCard, balance } from "./tools";
@@ -45,11 +63,11 @@ import {
   Wheat,
   Leaf,
   Settings,
-  MapPin,
 } from "lucide-react";
 import { labels } from "./labels";
 import { calculate, formulas } from "./math.mjs";
 import "./style.css";
+import "./dashboard.css";
 type Row = Record<string, string | number>;
 type Data = {
   rows: Row[];
@@ -96,12 +114,12 @@ const nav = ["home", "farm", "scan", "shop", "more"],
     "requests",
   ];
 const fields: Record<string, string> = {
-  farm: "name crop area date location variety soilType waterSource target notes",
+  farm: "name crop area date location variety soilType waterSource target budget notes",
   activity: "fieldId event name date quantity measure notes",
   task: "fieldId name date status",
   expense: "fieldId type amount date name",
   brand: "name phone whatsapp address hours logo",
-  product: "category name pack price stock image",
+  product: "category name pack price stock reorder image description",
   weather: "location date name rain source",
   market: "location date name price source",
   article: "name notes date source",
@@ -121,6 +139,9 @@ const choices: Record<string, string[]> = {
   type: ["cost", "income"],
 };
 const optional = [
+  "budget",
+  "description",
+  "reorder",
   "fieldId",
   "quantity",
   "measure",
@@ -131,9 +152,10 @@ const optional = [
   "pack",
   "image",
 ];
-const numeric = "area amount price stock rain age fieldId quantity image".split(
-    " ",
-  ),
+const numeric =
+    "reorder budget area amount price stock rain age fieldId quantity image".split(
+      " ",
+    ),
   checks = "spots bugs wilt recent wet wide".split(" ");
 const requestKinds = ["reservation", "booking", "enquiry", "help"];
 function App() {
@@ -168,7 +190,11 @@ function App() {
         : 1,
     ),
     [first, F] = state(!getPref("lang")),
-    [page, P] = state("home"),
+    [page, P] = state(
+      /^\/admin\/?$/.test(window.location.pathname) ? "admin" : "home",
+    ),
+    [adminTab, selectAdmin] = state("overview"),
+    [month, filterMonth] = state(""),
     [data, D] = state<Data>({ rows: [] }),
     [form, S] = state(""),
     [row, R] = state<Row>({}),
@@ -192,6 +218,7 @@ function App() {
     const value = Object.hasOwn(labels, k) ? labels[k] : k;
     return value.split("|")[lang] || value.split("|")[0];
   };
+  const locale = ["en-IN", "or-IN", "hi-IN"][lang];
   const list = (k: string) =>
       (local && privateKinds.includes(k) ? records : data.rows).filter(
         (r) => r.kind === k,
@@ -230,7 +257,23 @@ function App() {
   useEffect(() => {
     document.documentElement.lang = ["en", "or", "hi"][lang];
   }, [lang]);
-  function go(k: string, field?: Row) {
+  useEffect(() => {
+    const back = () =>
+      go(
+        window.location.pathname.startsWith("/admin")
+          ? "admin"
+          : history.state?.moPage || "home",
+        undefined,
+        true,
+      );
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  function go(k: string, field?: Row, back = false) {
+    if (!back && k !== page)
+      history.pushState({ moPage: k }, "", k === "admin" ? "/admin" : "/");
+    if (k === "admin") selectAdmin("overview");
+    filterMonth("");
     locate(k === "weather" && field ? String(field.location) : "");
     setPlot(field && k !== "weather" ? String(field.id) : "");
     setFilter("");
@@ -239,7 +282,7 @@ function App() {
     S("");
     M("");
     Q("");
-    C(["machine", "seed", "fert"].includes(k) ? k : "all");
+    C(["machine", "seed", "fert", "other"].includes(k) ? k : "all");
     A("");
     T({});
     H("");
@@ -269,6 +312,7 @@ function App() {
       ) {
         Records(await device(path, d as Row));
         if (form) {
+          filterMonth("");
           Q("");
           setFilter("");
           if (plot && Number(plot) !== (d as Row).fieldId) setPlot("");
@@ -291,7 +335,7 @@ function App() {
         setFilter("");
         S(pending);
         resume("");
-        M("signedIn");
+        M(page === "admin" ? "" : "signedIn");
         scrollTo(0, 0);
         return;
       }
@@ -309,6 +353,7 @@ function App() {
         return;
       }
       if (path === "save" && form) {
+        filterMonth("");
         Q("");
         setFilter("");
         if (plot && Number(plot) !== (d as Row).fieldId) setPlot("");
@@ -394,6 +439,7 @@ function App() {
       <button
         key={k}
         className={page === k ? "active" : ""}
+        aria-current={page === k ? "page" : undefined}
         onClick={() => go(k)}
       >
         <Icon />
@@ -424,6 +470,44 @@ function App() {
         fieldName(r.fieldId),
       ),
     );
+  const needed = list("task").filter(
+    (r) => r.status === "planned" && r.date <= today,
+  );
+  const attention = data.rows.filter(
+    (r) =>
+      requestKinds.includes(String(r.kind)) &&
+      (operator
+        ? !r.status
+        : r.status === "accepted" &&
+          ["booking", "reservation"].includes(String(r.kind))),
+  );
+  const favouriteIds = readList<number>("shop.saved");
+  const favourites = list("product").filter(
+    (p) => favouriteIds.includes(Number(p.id)) && Number(p.stock) > 0,
+  );
+  const low = admin
+    ? list("product").filter((p) => Number(p.stock) <= Number(p.reorder ?? 5))
+    : [];
+  const alerts = needed.length + attention.length + low.length;
+  function productResults(items: Row[]) {
+    return items.map((p) => (
+      <button
+        key={p.id}
+        className="jumpRow"
+        onClick={() => {
+          go("shop");
+          Q(t(productName(p)));
+        }}
+      >
+        <Picture index={photoFor(p)} alt="" />
+        {t(productName(p))}
+        <strong>
+          {p.stock !== undefined ? t("stock") + " · " + p.stock : t("askPrice")}
+        </strong>
+        <ChevronRight size={17} />
+      </button>
+    ));
+  }
   const fieldOptions = list("farm").map((f) => (
     <option key={f.id} value={f.id}>
       {f.name} · {f.crop}
@@ -685,7 +769,10 @@ function App() {
     <>
       {button("login", () => open("login"), "solid")}
       {button("register", () => open("register"))}
-      {!local && page !== "requests" && button("local", toggle)}
+      {!local &&
+        page !== "requests" &&
+        page !== "admin" &&
+        button("local", toggle)}
     </>
   );
   const optionalField = (k: string) =>
@@ -841,16 +928,21 @@ function App() {
                     ? 1
                     : k === "date" && form === "booking"
                       ? today
-                      : k === "area"
-                        ? 0.00001
-                        : numeric.includes(k)
-                          ? 0
-                          : undefined
+                      : k === "budget"
+                        ? 0.01
+                        : k === "area"
+                          ? 0.00001
+                          : numeric.includes(k)
+                            ? 0
+                            : undefined
                 }
                 step={
-                  k === "stock" || (form === "reservation" && k === "quantity")
+                  ["stock", "reorder"].includes(k) ||
+                  (form === "reservation" && k === "quantity")
                     ? 1
-                    : "any"
+                    : ["budget", "price", "amount"].includes(k)
+                      ? 0.01
+                      : "any"
                 }
                 required={!checks.includes(k) && !optionalField(k)}
                 minLength={1}
@@ -876,7 +968,24 @@ function App() {
       </button>
     </form>
   );
-  const hour = new Date().getHours();
+  const hour = new Date(Date.now() + 19800000).getUTCHours();
+  const GreetingIcon =
+    hour < 6 || hour >= 18 ? Moon : hour < 12 ? Sunrise : Sun;
+  const planner = (
+    <Planner
+      t={t}
+      locale={locale}
+      today={today}
+      tasks={list("task")}
+      fields={list("farm")}
+      busy={busy}
+      add={(date) => open("task", { date })}
+      change={(r) =>
+        send("save", { ...r, status: r.status === "done" ? "planned" : "done" })
+      }
+    />
+  );
+
   function faqContent() {
     const answers = [1, 2, 3, 4].filter((i) =>
       matches(
@@ -922,7 +1031,9 @@ function App() {
           ? choices.type
           : [];
     const fieldRecords = list(page).filter(
-      (r) => !plot || String(r.fieldId) === plot,
+      (r) =>
+        (!plot || String(r.fieldId) === plot) &&
+        (!month || String(r.date).startsWith(month)),
     );
     const entries = filterRows(fieldRecords)
       .filter(
@@ -1055,6 +1166,46 @@ function App() {
           ? button("scan", () => openRecord("scan"), "solid")
           : button("add", () => openRecord(page), "solid")}
         {shortcuts}
+        {(diary || expense || task) && (
+          <div className="filters">
+            <input
+              type="month"
+              value={month}
+              aria-label={t("month")}
+              onChange={(e) => filterMonth(e.target.value)}
+            />
+            {month && button("allMonths", () => filterMonth(""))}
+            <button
+              disabled={!entries.length}
+              onClick={() =>
+                exportCsv("mo-chasa-" + page + "-" + today, [
+                  [
+                    "Date",
+                    "Field",
+                    "Name",
+                    "Type",
+                    "Details",
+                    "Amount INR",
+                    "Quantity",
+                    "Unit",
+                  ],
+                  ...entries.map((r) => [
+                    r.date,
+                    fieldName(r.fieldId),
+                    r.name,
+                    r.event || r.status || r.type,
+                    r.notes,
+                    r.amount,
+                    r.quantity,
+                    r.measure,
+                  ]),
+                ])
+              }
+            >
+              <Download size={18} /> CSV
+            </button>
+          </div>
+        )}
         {page === "farm" && (
           <div className="filters">
             {["task", "activity", "expense", "assessment"].map(link)}
@@ -1094,6 +1245,7 @@ function App() {
         ) : (
           <p role="status">{t(q || filter ? "noMatch" : "empty")}</p>
         )}
+        {page === "farm" && planner}
         {page !== "farm" && link("farm")}
       </>
     );
@@ -1133,61 +1285,102 @@ function App() {
       case "home":
         return (
           <>
-            <div className="line">
-              <h2>
-                {t(hour < 12 ? "morning" : hour < 17 ? "hello" : "evening")},{" "}
-                {data.user?.email.split("@")[0] || "Odisha"}!
-              </h2>
-              <span>
-                <MapPin size={17} /> {list("farm")[0]?.location || "Odisha"}
-              </span>
+            <div className="spotlight">
+              <section className="hero">
+                <span className="eyebrow">
+                  <Leaf size={16} />
+                  {t("guidedTag")}
+                </span>
+                <h1>{t("healthCheck")}</h1>
+                <p>{t("scanIntro")}</p>
+                <button
+                  onClick={() => {
+                    go("scan");
+                    open("scan");
+                  }}
+                >
+                  <ScanLine size={22} />
+                  {t("scan")} <ArrowRight size={19} />
+                </button>
+              </section>
+              <WeatherPanel mini expand={() => go("weather")} t={t} />
             </div>
-            <section className="hero">
-              <h1>{t("guided")}</h1>
-              <button
-                onClick={() => {
-                  go("scan");
-                  open("scan");
-                }}
-              >
-                <ScanLine />
-                {t("scan")}
-                <ArrowRight />
+            <div className="sectionTitle">
+              <h2>{t("quick")}</h2>
+              <button onClick={() => go("more")}>
+                {t("viewAll")}
+                <ArrowRight size={18} />
               </button>
-            </section>
-            <WeatherPanel mini expand={() => go("weather")} t={t} />
-            <h2>{t("quick")}</h2>
-            {grid(tools)}
-            <div className="split">
-              <section>
-                <h2>{t("task")}</h2>
-                {cards(
-                  "task",
-                  list("task")
-                    .filter((r) => r.status === "planned")
-                    .sort((a, b) =>
-                      String(a.date).localeCompare(String(b.date)),
-                    )
-                    .slice(0, 2),
-                )}
-                {button("add", () => open("task"))}
-              </section>
-              <section>
-                <h2>{t("farm")}</h2>
-                {list("farm").length
-                  ? cards("farm", list("farm").slice(0, 1))
-                  : button("add", () => open("farm"), "solid")}
-              </section>
             </div>
-            <h2>{t("shop")}</h2>
-            <div className="featured">
+            {grid(tools)}
+            {(data.user || local) && (
+              <div className="homeFarm">
+                {planner}
+                <article className="fieldPeek">
+                  <div className="sectionTitle">
+                    <h2>{t("farm")}</h2>
+                    <button onClick={() => open("farm")}>
+                      <Plus size={18} />
+                      {t("addField")}
+                    </button>
+                  </div>
+                  {list("farm")
+                    .slice(0, 3)
+                    .map((f) => (
+                      <button
+                        className="jumpRow"
+                        key={f.id}
+                        onClick={() => go("activity", f)}
+                      >
+                        <Picture index={photoFor(f)} alt="" />
+                        <div>
+                          {f.name}
+                          <small>
+                            {f.crop} · {f.area} {t("acres")}
+                          </small>
+                        </div>
+                        <ChevronRight size={20} />
+                      </button>
+                    ))}
+                  {!list("farm").length && <p>{t("setFarmBody")}</p>}
+                  <button onClick={() => go("farm")}>
+                    {t("viewAll")}
+                    <ArrowRight size={18} />
+                  </button>
+                </article>
+              </div>
+            )}
+            <div className="sectionTitle">
+              <h2>{t("shopBy")}</h2>
+              <button onClick={() => go("shop")}>
+                {t("browse")}
+                <ArrowRight size={18} />
+              </button>
+            </div>
+            <div className="featured categoryShelf">
               {["fert", "seed", "other", "machine"].map((key, i) => (
                 <button key={key} onClick={() => go(key)}>
                   <Picture index={[12, 8, 22, 14][i]} alt="" />
-                  {t(key === "machine" ? "rentals" : key)}
+                  <span>
+                    {t(key === "machine" ? "rentals" : key)}{" "}
+                    <ArrowRight size={19} />
+                  </span>
                 </button>
               ))}
             </div>
+            {!data.user && !local && (
+              <article className="getStarted">
+                <Picture index={24} alt="" />
+                <div>
+                  <h2>{t("setFarm")}</h2>
+                  <p>{t("setFarmBody")}</p>
+                </div>
+                <button className="solid" onClick={() => open("farm")}>
+                  <Plus size={18} />
+                  {t("addField")}
+                </button>
+              </article>
+            )}
             {["market", "alert"].map((k) =>
               list(k).length ? (
                 <section key={k}>
@@ -1232,6 +1425,18 @@ function App() {
           </>
         );
       case "more": {
+        const found = q.trim()
+          ? list("product").filter((p) =>
+              matches(
+                q,
+                productName(p),
+                labels[p.category],
+                p.pack,
+                p.description,
+                cropFor(String(p.name))?.slice(1, 3) || "",
+              ),
+            )
+          : [];
         const keys = [
           ...tools,
           ...extra,
@@ -1253,6 +1458,12 @@ function App() {
         return (
           <>
             {search}
+            {found.length > 0 && (
+              <article className="productSearch">
+                <h3>{t("shop")}</h3>
+                {productResults(found)}
+              </article>
+            )}
             {keys.length ? (
               <div className="grid">
                 {keys.map((k) => {
@@ -1285,7 +1496,7 @@ function App() {
                 })}
               </div>
             ) : (
-              <p>{t("noMatch")}</p>
+              !found.length && <p>{t("noMatch")}</p>
             )}
           </>
         );
@@ -1382,6 +1593,58 @@ function App() {
           <>
             {page === "help" && button("message", () => open("help"), "solid")}
             {search}
+            {page === "alert" &&
+              !q &&
+              (alerts > 0 || favourites.length > 0) && (
+                <article className="attentionPanel">
+                  <h2>{t("today")}</h2>
+                  {needed.length > 0 && (
+                    <button
+                      className="jumpRow"
+                      onClick={() => {
+                        go("task");
+                        setFilter("planned");
+                      }}
+                    >
+                      {t("dueTasks")} · {needed.length}
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {attention.length > 0 && (
+                    <button
+                      className="jumpRow"
+                      onClick={() => {
+                        go("requests");
+                        setFilter(operator ? "pending" : "accepted");
+                      }}
+                    >
+                      {t("requests")} · {t(operator ? "pending" : "accepted")} ·{" "}
+                      {attention.length}
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {low.length > 0 && (
+                    <button
+                      className="jumpRow"
+                      onClick={() => {
+                        go("admin");
+                        selectAdmin("inventoryTab");
+                      }}
+                    >
+                      {t("lowOrOut")} · {low.length}
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {favourites.length > 0 && (
+                    <>
+                      <h3>
+                        {t("favourites")} · {t("inStockLabel")}
+                      </h3>
+                      {productResults(favourites)}
+                    </>
+                  )}
+                </article>
+              )}
             {page === "market" && (
               <>
                 <Market t={t} q={q} today={today} />
@@ -1443,7 +1706,17 @@ function App() {
           </>
         );
       case "requests":
-        return data.user ? (
+      case "admin": {
+        if (!data.user)
+          return (
+            <article className="welcome">
+              <div>
+                {page === "admin" && <p>{t("ownerOnly")}</p>}
+                {auth}
+              </div>
+            </article>
+          );
+        const inbox = (
           <>
             {search}
             <div className="filters">
@@ -1473,108 +1746,103 @@ function App() {
                 <h2>{t(k)}</h2>
                 {cards(
                   k,
-                  filterRows(list(k)).filter(
+                  (q.match(/^#\d+$/)
+                    ? list(k).filter((r) => "#" + r.id === q)
+                    : filterRows(list(k))
+                  ).filter(
                     (r) => !filter || (r.status || "pending") === filter,
                   ),
                 )}
               </section>
             ))}
           </>
-        ) : (
-          auth
         );
-      case "admin":
-        return admin ? (
-          <>
-            {link("requests")}
-            <section className="stock-report">
-              <h2>{t("inventory")}</h2>
-              <p>
-                {t("product")} · {list("product").length}　{t("pending")} ·{" "}
-                {
-                  data.rows.filter(
-                    (r) => requestKinds.includes(String(r.kind)) && !r.status,
-                  ).length
-                }
-              </p>
-              <p>
-                {t("stockValue")} · ₹
-                {list("product")
-                  .reduce(
-                    (sum, r) =>
-                      sum +
-                      (r.category === "machine" || !r.stock
-                        ? 0
-                        : Number(r.price) * Number(r.stock)),
-                    0,
-                  )
-                  .toLocaleString("en-IN")}
-              </p>
-            </section>
-            {[
-              "product",
-              "brand",
-              "alert",
-              "weather",
-              "market",
-              "article",
-              "scheme",
-            ].map((k) => (
-              <details key={k}>
-                <summary>{t(k)}</summary>
-                {button("add", () => open(k))}
-                {k === "market" && <p>{t("mandiFile")}</p>}
-                {["market", "weather"].includes(k) && (
-                  <label>
-                    {t("import")}
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        try {
-                          e.currentTarget.value = "";
-                          if (file.size > 64000) throw Error();
-                          const reports = reportsFromFile(
-                            k,
-                            JSON.parse(await file.text()),
-                            today,
-                          );
-                          if (
-                            !confirm(t("publish") + " " + reports.length + "?")
-                          )
-                            return;
-                          await send("import", {
-                            kind: k,
-                            reports,
-                          });
-                        } catch {
-                          M("error");
-                        }
-                      }}
-                    />
-                  </label>
-                )}
-                {cards(k, list(k), true)}
-              </details>
-            ))}
-            <details>
-              <summary>{t("movements")}</summary>
-              {data.movements?.map((m) => (
-                <p key={m.id}>
-                  {m.created} UTC · {m.actor}
-                  <br />
-                  <strong>{m.name}</strong> · {t(String(m.reason))}{" "}
-                  {Number(m.delta) > 0 ? "+" : ""}
-                  {m.delta} · {t("stock")} {m.balance}
-                </p>
-              ))}
-            </details>
-          </>
-        ) : (
-          auth
+        if (page === "requests") return inbox;
+        if (!admin)
+          return (
+            <article>
+              <p>{t("ownerOnly")}</p>
+              {link("account")}
+            </article>
+          );
+        return (
+          <Admin
+            tab={adminTab}
+            select={(v, id) => {
+              selectAdmin(v);
+              M("");
+              Q(id ? "#" + id : "");
+              setFilter("");
+            }}
+            t={t}
+            today={today}
+            locale={locale}
+            brand={brand}
+            rows={data.rows}
+            movements={data.movements || []}
+            open={open}
+            remove={(r) =>
+              confirm(t("remove") + " · " + r.name + "?") &&
+              send("remove", { id: r.id, kind: "product" })
+            }
+            reload={refresh}
+            requests={inbox}
+            posts={
+              <>
+                {[
+                  "brand",
+                  "alert",
+                  "weather",
+                  "market",
+                  "article",
+                  "scheme",
+                ].map((k) => (
+                  <details key={k}>
+                    <summary>{t(k)}</summary>
+                    {button("add", () => open(k))}
+                    {k === "market" && <p>{t("mandiFile")}</p>}
+                    {["market", "weather"].includes(k) && (
+                      <label>
+                        {t("import")}
+                        <input
+                          type="file"
+                          accept=".json"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              e.currentTarget.value = "";
+                              if (file.size > 64000) throw Error();
+                              const reports = reportsFromFile(
+                                k,
+                                JSON.parse(await file.text()),
+                                today,
+                              );
+                              if (
+                                !confirm(
+                                  t("publish") + " " + reports.length + "?",
+                                )
+                              )
+                                return;
+                              await send("import", {
+                                kind: k,
+                                reports,
+                              });
+                            } catch {
+                              M("error");
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                    {cards(k, list(k), true)}
+                  </details>
+                ))}
+              </>
+            }
+          />
         );
+      }
       case "calc":
         return (
           <form
@@ -1629,88 +1897,167 @@ function App() {
     <>
       <header>
         <div>
-          <b onClick={() => go("home")}>
+          <button className="wordmark" onClick={() => go("home")}>
             {brand.logo ? (
-              <img width="36" src={String(brand.logo)} alt="" />
+              <img width="38" src={String(brand.logo)} alt="" />
             ) : (
-              <Sprout />
+              <span className="emblem">
+                <Sprout size={27} />
+              </span>
             )}
             {brand.name || "Mo Chasa"}
-          </b>
+          </button>
           <nav>{nav.map(link)}</nav>
-          <select
-            aria-label="Language"
-            value={lang}
-            onChange={(e) => {
-              setPref("lang", e.target.value);
-              L(+e.target.value);
-            }}
-          >
-            {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
-              <option key={i} value={i}>
-                {n}
-              </option>
-            ))}
-          </select>
-          {["alert", "account"].map((k) => {
-            const Icon = icons[k];
-            return (
-              <button key={k} aria-label={t(k)} onClick={() => go(k)}>
-                <Icon />
+          <div className="headerTools">
+            <div className="language">
+              <Languages size={18} />
+              <select
+                aria-label="Language"
+                value={lang}
+                onChange={(e) => {
+                  setPref("lang", e.target.value);
+                  L(+e.target.value);
+                  F(false);
+                }}
+              >
+                {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
+                  <option key={i} value={i}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} />
+            </div>
+            <button
+              aria-label={t("search")}
+              onClick={() => {
+                go("more");
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLInputElement>(
+                      "#screen input[type=search]",
+                    )
+                    ?.focus(),
+                );
+              }}
+            >
+              <Search size={21} />
+            </button>
+            <button
+              className={alerts > 0 ? "alertDot" : ""}
+              aria-label={t("alert")}
+              onClick={() => go("alert")}
+            >
+              <Bell size={21} />
+            </button>
+            <button
+              className="accountIcon"
+              aria-label={t("account")}
+              onClick={() => go("account")}
+            >
+              {data.user ? (
+                data.user.email[0].toUpperCase()
+              ) : (
+                <UserRound size={21} />
+              )}
+            </button>
+            {!data.user && page !== "account" && page !== "admin" && !form && (
+              <button
+                className="signBtn solid"
+                onClick={() => {
+                  go("account");
+                  open("login");
+                }}
+              >
+                {t("login")}
               </button>
-            );
-          })}
+            )}
+          </div>
         </div>
       </header>
       <main>
         {first && (
           <section className="choose">
-            <h2>ଭାଷା ବାଛନ୍ତୁ · भाषा चुनें · Choose language</h2>
-            {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
-              <button
-                key={n}
-                className={i === lang ? "solid" : ""}
-                onClick={() => {
-                  L(i);
-                  setPref("lang", String(i));
-                  F(false);
-                }}
-              >
-                {n}
-              </button>
-            ))}
-            {button("continue", () => {
-              setPref("lang", String(lang));
-              F(false);
-            })}
-          </section>
-        )}
-        <div className="line">
-          <small>
-            {offline ? (
-              t("offline")
-            ) : data.demo ? (
-              t("demo")
-            ) : data.user ? (
-              <button className="userlink" onClick={() => go("account")}>
-                {data.user.email}
-              </button>
-            ) : (
-              page !== "account" &&
-              !form && (
+            <strong>ଭାଷା ବାଛନ୍ତୁ · भाषा चुनें · Choose language</strong>
+            <div>
+              {["English", "ଓଡ଼ିଆ", "हिन्दी"].map((n, i) => (
                 <button
-                  className="userlink"
+                  key={n}
+                  className={i === lang ? "solid" : ""}
                   onClick={() => {
-                    go("account");
-                    open("login");
+                    L(i);
+                    setPref("lang", String(i));
+                    F(false);
                   }}
                 >
-                  {t("login")}
+                  {n}
                 </button>
-              )
+              ))}
+              {button("continue", () => {
+                setPref("lang", String(lang));
+                F(false);
+              })}
+            </div>
+          </section>
+        )}
+        <div className="utility">
+          {page === "home" && !form ? (
+            <div className="greeting">
+              <h2>
+                {t(
+                  hour < 6 || hour >= 17
+                    ? "evening"
+                    : hour < 12
+                      ? "morning"
+                      : "hello",
+                )}
+                , {data.user?.email.split("@")[0] || "Odisha"}!{" "}
+                <GreetingIcon size={26} />
+              </h2>
+              <div>
+                <CalendarDays size={16} />
+                {new Date(today).toLocaleDateString(locale, {
+                  timeZone: "Asia/Kolkata",
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </div>
+            </div>
+          ) : (
+            <button
+              className="back"
+              onClick={() => {
+                if (form) {
+                  S("");
+                  M("");
+                  H("");
+                  resume("");
+                } else if (history.state?.moPage) history.back();
+                else go("home");
+              }}
+            >
+              <ArrowLeft size={18} />
+              {t(form ? page : "back")}
+            </button>
+          )}
+          <div className="utilityActions">
+            {offline ? (
+              <small>{t("offline")}</small>
+            ) : (
+              data.demo && <small>{t("demo")}</small>
             )}
-          </small>
-          <Reader context={[page, form, lang, !!report.name].join(":")} t={t} />
+            {admin &&
+              page !== "admin" &&
+              page !== "account" &&
+              !form &&
+              link("admin")}
+            <Reader
+              context={[page, form, lang, !!report.name, adminTab].join(":")}
+              t={t}
+            />
+          </div>
         </div>
         <div id="screen">
           {page !== "home" && !form && <h1>{t(page)}</h1>}

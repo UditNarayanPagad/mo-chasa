@@ -1,6 +1,9 @@
 import { getPref, setPref } from "./storage";
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
+  Moon,
+  Cloud,
   CloudRain,
   CloudLightning,
   CloudSun,
@@ -204,19 +207,85 @@ export function WeatherPanel({
       : [];
   const now = data?.current,
     days = data?.days;
-  if (mini)
+  if (mini) {
+    const symbol = now?.symbol || "";
+    const night = symbol.includes("_night");
+    const condition = symbol.includes("thunder")
+      ? "stormNow"
+      : symbol.includes("rain") || now?.rain
+        ? "rainNow"
+        : symbol.includes("partly") || symbol.includes("fair")
+          ? "partlyCloudy"
+          : symbol.includes("cloud")
+            ? "overcast"
+            : symbol.includes("clear")
+              ? "sunny"
+              : "model";
+    const SkyIcon =
+      condition === "stormNow"
+        ? CloudLightning
+        : condition === "rainNow"
+          ? CloudRain
+          : condition === "overcast"
+            ? Cloud
+            : night
+              ? Moon
+              : condition === "sunny"
+                ? Sun
+                : CloudSun;
     return (
-      <button className="weatherMini" onClick={expand}>
-        <CloudSun />
-        {name} ·{" "}
-        {now
-          ? Math.round(now.temp) +
-            "°C · " +
-            (status === "ready" ? t("week") : t("cached"))
-          : t("week")}{" "}
-        →
+      <button type="button" className="weatherMini" onClick={expand}>
+        <span className="city">
+          <MapPin size={18} /> {name}
+          {region && " · " + region}
+        </span>
+        {now && days ? (
+          <>
+            <span className="temp">
+              <strong>{Math.round(now.temp)}°C</strong>
+              <span>{t(condition)}</span>
+              <span className="sky">
+                <SkyIcon size={67} strokeWidth={1.7} />
+              </span>
+            </span>
+            <span className="weatherNumbers">
+              <span>
+                <Droplets />
+                {now.humidity != null ? Math.round(now.humidity) + "%" : "–"}
+                <small>{t("humidity")}</small>
+              </span>
+              <span>
+                <Wind />
+                {now.wind ?? "–"} km/h<small>{t("windSpeed")}</small>
+              </span>
+              <span>
+                <CloudRain />
+                {days[0].rain ?? "–"} mm<small>{t("rainToday")}</small>
+              </span>
+            </span>
+          </>
+        ) : (
+          <span className="noForecast">
+            <CloudSun size={54} />
+            <span>
+              {t(status)}
+              {status !== "loading" && <small>{t("weatherHelp")}</small>}
+            </span>
+          </span>
+        )}
+        <span className="forecastLink">
+          {t("week")}
+          <ArrowRight size={17} />
+        </span>
+        {now && (
+          <small className="sourceLine">
+            {status === "ready" ? "MET Norway" : t("cached")} ·{" "}
+            {stamp(now.start, lang)} IST
+          </small>
+        )}
       </button>
     );
+  }
   return (
     <section>
       <div className="town">

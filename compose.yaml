@@ -1,0 +1,11 @@
+services:
+  shop:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5190:5173"
+    volumes:
+      - shop-data:/var/lib/mo-chasa
+volumes:
+  shop-data:

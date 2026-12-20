@@ -137,6 +137,22 @@ test("Demo preview", async (t) => {
       assert.equal(await p.locator(".product [role=img]").count(), 12);
       await check("shop");
       await click("Favourites · Compost");
+      await click("Local updates");
+      await p
+        .locator(".attentionPanel")
+        .getByText("Compost", { exact: false })
+        .first()
+        .click();
+      assert.equal(await p.locator(".product h3").textContent(), "Compost");
+      await click("More");
+      await p.getByRole("searchbox").fill("rice");
+      await p
+        .locator(".productSearch")
+        .getByText("Paddy seed", { exact: false })
+        .first()
+        .click();
+      assert.equal(await p.locator(".product h3").textContent(), "Paddy seed");
+      await p.getByRole("searchbox").fill("");
       await click("Favourites");
       assert.equal(await p.locator(".product").count(), 1);
       await click("Favourites");

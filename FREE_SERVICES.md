@@ -19,3 +19,7 @@ Scheme, warning and market portals are links for manual checking. There is no au
 ## Images and speech
 
 Three optimized WebP sheets include 36 generated illustrative tiles. They do not represent verified product packaging, stock or officials. Browser voices vary by system. Speech recognition can send audio to a browser provider with consent.
+
+## Dashboard assets
+
+The new paddy-field illustration is AI-generated. The hills graphic is an original SVG. Inter, Noto Sans Oriya and Noto Sans Devanagari are self-hosted variable font subsets from Fontsource, licensed under the SIL Open Font License. The original licence texts are in public/fonts. No remote font or image request is needed.

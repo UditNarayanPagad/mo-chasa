@@ -26,3 +26,19 @@ Manage shop accepts a JSON array of reports. The market file picker also reads a
 GET /api/weather accepts lat and lon in the Indian region with up to four decimal places and returns MET Norway Locationforecast data. See FREE_SERVICES.md for provider terms.
 
 Common errors include 400 for invalid input, 401 for authentication failure, 403 for insufficient permissions, 404 for a missing item, 409 for a conflict, 413 for oversized bodies, 415 for missing JSON content type, 429 for rate limits and 503 for unavailable weather.
+
+## Owner books
+
+Only administrators can call these endpoints. Staff may fulfil requests, which writes the linked entry within the same stock transaction. Monetary amounts in the books are integer paise. Product prices elsewhere in the app are in rupees.
+
+GET /api/books?month=YYYY-MM returns the selected month plus open sales and rental balances from other months. Dates default to the current Indian month. Exclude voidOn rows from reports and filter by day before adding up monthly amounts. Sales totals include unpaid amounts. Purchase and expense amounts are recorded costs. These are management reports and do not calculate accounting profit.
+
+POST /api/books takes a type, a client-generated UUID key, date (no future entries) and an optional note of up to 180 characters. Reuse the key only when retrying the same operation.
+
+- sale accepts product ID, current revision, integer quantity and paid boolean. The server uses the current catalogue price.
+- purchase accepts product ID, revision, quantity and the total cost in paise. It adds stock.
+- damage accepts product ID, revision, quantity and a required note. It deducts damaged or lost units.
+- overhead accepts a total in paise and a required note. It does not affect inventory.
+- settle and void instead require only type and the entry id. Settlement marks the full balance paid today. Voiding a manual entry reverses its stock change when the item still matches and stock permits. Request-linked entries cannot be voided from the ledger.
+
+Product records accept description and an optional nonnegative integer reorder threshold. Only administrators see the threshold. The dashboard flags positive stock at or below that threshold, defaulting to five units. Farm records accept an optional positive budget in rupees.

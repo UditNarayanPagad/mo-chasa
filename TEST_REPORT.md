@@ -1,10 +1,13 @@
 # Release checks
 
-npm run prepare-deploy passed on Node 24.22.3 with Prettier, TypeScript, Vite and the Node test runner. The runner reported 19 passed results including three parent tests, zero failed and zero skipped. npm audit reported zero known vulnerabilities. The browser suites use local Chromium and temporary databases.
+npm run prepare-deploy passed on Node 24.22.3 with Prettier, TypeScript, Vite and the Node test runner. The runner reported 25 passed results including four parent tests, zero failed and zero skipped. npm audit reported zero known vulnerabilities. The browser suites use local Chromium and temporary databases.
 
 - Production tests cover private records, authorization, booking capacity, a pickup approval through the UI, stock history, field ownership, multilingual navigation, ten viewport widths, local photo preview, guided symptoms, offline calculators, device persistence and account transfer. All 17 calculators have example inputs. The mandi adapter tests dates, units, attribution and metadata exclusion.
 - Preview tests strip cookies in both directions and repeat sign-in with browser storage denied. A pending rental continues after registration. With tab storage, reload retains the session. Other checks include login errors, one-time recovery, password changes, session invalidation, deletion, transfer retries and rollback, staff permissions, unpriced items, replies, two simultaneous approvals for one unit, stale edits, expiry, cancellation, fulfilment and online backup integrity.
 - Explicit sample fixtures cover shop groups, search, image elements, favourites, price filtering, comparison, stop reading, bookmarks, schemes, crop guides, field diary, yield, tasks, expenses, market quotes, weather aggregation and fallback consent. Forecast tests use deterministic data. Browser speech is simulated.
+- The dashboard tests in operations.test.mjs cover administrator-only access, purchases, losses, expenses, counter sales, retries, reversals, linked pickups and rentals, inventory and payment filters, CSV downloads, receipts, seasonal budgets, calendar export and small screens. A separate Chromium print check produced a single-page receipt PDF.
+
+The Docker image built and ran as an unprivileged user. With an empty volume, the health endpoint and /admin responded, the catalogue command added 12 enquiry-only listings and the same listings were present after a container restart. Docker Compose configuration validation passed.
 
 An independent clean install with production dependencies only was run on loopback. Registration issued an HttpOnly Secure cookie and no preview ticket. A test account and field persisted after a process restart. A backup restored in a separate directory passed integrity checks. Old sessions were cleared and the test login and field were verified again.
 

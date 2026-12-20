@@ -124,6 +124,7 @@ export function Catalogue({
         productName(r),
         labels[r.category],
         r.pack,
+        r.description,
         cropFor(String(r.name))?.slice(1, 3) || "",
         r.category === "machine" ? labels.rentals : "",
       ),
@@ -248,6 +249,7 @@ export function Catalogue({
                       </button>
                     </div>
                     <h3>{title}</h3>
+                    {r.description && <p>{r.description}</p>}
                     {ask ? (
                       <p>{t("askPrice")}</p>
                     ) : (
@@ -373,6 +375,8 @@ export function FarmCard({
   const duration =
     (Date.parse(String(r.target)) - Date.parse(String(r.date))) / 86400000;
   const guide = cropFor(String(r.crop));
+  const cost = Math.abs(balance(spend.filter((row) => row.type === "cost")));
+  const remaining = Number(r.budget) - cost;
   const yieldKg = entries
     .filter((e) => e.event === "harvest" && e.measure === "kg")
     .reduce((n, e) => n + Number(e.quantity || 0), 0);
@@ -411,6 +415,29 @@ export function FarmCard({
           </button>
         ))}
       </div>
+      {r.budget || cost > 0 ? (
+        <div className="budgetLine">
+          <div>
+            {t("costPerAcre")} · ₹{num(cost / Number(r.area))}
+          </div>
+          {r.budget && (
+            <>
+              <progress
+                aria-label={t("budget")}
+                value={cost}
+                max={Number(r.budget)}
+              />
+              <strong className={remaining < 0 ? "danger" : ""}>
+                {t(remaining < 0 ? "overBudget" : "remaining")} · ₹
+                {num(Math.abs(remaining))}
+              </strong>
+              <small>
+                ₹{num(cost)} / ₹{num(Number(r.budget))}
+              </small>
+            </>
+          )}
+        </div>
+      ) : null}
       {yieldKg > 0 && (
         <p>
           {t("harvest")} · {num(yieldKg)} kg · {num(yieldKg / Number(r.area))}{" "}

@@ -1,6 +1,6 @@
 # Local and private preview setup
 
-Tested on Linux with Node 24.22.3, npm 11 and Chromium. Use a current patched Node 24 release. The test runner uses /usr/bin/chromium or CHROMIUM_PATH and needs free ports 5194, 5196, 5197 and 5198. Run from the checkout. No external account, paid service or API key is needed.
+Tested on Linux with Node 24.22.3, npm 11 and Chromium. Use a current patched Node 24 release. The test runner uses /usr/bin/chromium or CHROMIUM_PATH and needs free ports 5192, 5194, 5196, 5197 and 5198. Run from the checkout. No external account, paid service or API key is needed.
 
     npm ci
     npm run prepare-deploy
@@ -27,7 +27,7 @@ The sample command requires a build and a private, isolated origin. DATA_DIR ove
        DATA_DIR=.data/dev node server.mjs promote owner@example.org
        NODE_ENV=production node server.mjs promote owner@example.org
 
-3. Sign in again. Role changes revoke existing sessions and recovery codes. Generate a fresh code under Account security. In Manage shop check the shop contact details, pack sizes, prices and counts. Enable reservations per product only after checking applicable sales rules.
+3. Sign in again. Role changes revoke existing sessions and recovery codes. Generate a fresh code under Account security. Open /admin on the same origin. In Manage shop check the shop contact details, pack sizes, prices and counts. Enable reservations per product only after checking applicable sales rules.
 4. Use the staff command instead of promote for request handling without catalogue editing. Use demote to return to the farmer role. Keep at least one verified administrator.
 
 ## Production starting point

@@ -10,8 +10,15 @@ for (const file of readdirSync("dist", { recursive: true, withFileTypes: true })
 const worker = "dist/sw.js";
 writeFileSync(
   worker,
-  readFileSync(worker, "utf8").replace(
-    "mo-vBUILD",
-    "mo-v" + hash.digest("hex").slice(0, 16),
-  ),
+  "self.fontFiles=" +
+    JSON.stringify(
+      readdirSync("dist/assets")
+        .filter((f) => f.endsWith(".woff2"))
+        .map((f) => "/assets/" + f),
+    ) +
+    ";\n" +
+    readFileSync(worker, "utf8").replace(
+      "mo-vBUILD",
+      "mo-v" + hash.digest("hex").slice(0, 16),
+    ),
 );

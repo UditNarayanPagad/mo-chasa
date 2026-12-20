@@ -3,6 +3,8 @@ const images = [
   "/crops.webp",
   "/fields.webp",
   "/harvest.webp",
+  "/paddy.webp",
+  "/hills.svg",
   "/field.svg",
   "/icon.png",
   "/small.png",
@@ -20,7 +22,7 @@ self.addEventListener("install", (e) =>
       );
       if (!assets.length) throw Error("No bundle");
       const cache = await caches.open(version);
-      await cache.addAll([...images, ...assets]);
+      await cache.addAll([...images, ...assets, ...self.fontFiles]);
       await cache.put("/", r);
       await self.skipWaiting();
     })(),
