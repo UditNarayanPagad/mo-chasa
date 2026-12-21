@@ -148,13 +148,19 @@ export const envelope = z.object({
     .max(500),
 });
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(200));
+import { accountId } from "./mobile.mjs";
+export const identifier = z
+  .string()
+  .max(200)
+  .transform(accountId)
+  .pipe(z.union([email, z.string().regex(/^\+91[6-9]\d{9}$/)]));
 export const password = z
   .string()
   .min(6)
   .max(128)
   .refine((v) => v.trim().length >= 6);
 export const form = z.object({
-  email,
+  email: identifier,
   password: z.string().min(1).max(128),
   register: z.boolean(),
 });

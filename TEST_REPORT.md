@@ -1,6 +1,10 @@
 # Release checks
 
-npm run prepare-deploy passed on Node 24.22.3 with Prettier, TypeScript, Vite and the Node test runner. The runner reported 39 passed results including five parent tests, zero failed and zero skipped. The browser suites use local Chromium and temporary databases.
+The production build and formatting checks on changed files passed. The four test runs reported 40 passing results including parent tests, zero failures and zero skips. The browser suites use local Chromium and temporary databases.
+
+The phone tests covered Indian mobile number normalization, PIN login, SMS verification and resend, invalid codes, account recovery and deletion. The cloud tests used simulated SMS and an isolated PostgreSQL database. Real SMS delivery needs a configured provider.
+
+The shop dashboard test checked the date and filter in the Google URL, clipboard contents, JSON validation, price review, the 375-pixel layout and confirmed import. The test used a sample price and did not verify live Google results.
 
 - Production tests cover private records, authorization, booking capacity, a pickup approval through the UI, stock history, field ownership, multilingual navigation, ten viewport widths, local photo preview, guided symptoms, offline calculators, device persistence and account transfer. All 17 calculators have example inputs. The mandi adapter tests dates, units, attribution and metadata exclusion.
 - Preview tests strip cookies in both directions and repeat sign-in with browser storage denied. A pending rental continues after registration. With tab storage, reload retains the session. Other checks include login errors, one-time recovery, password changes, session invalidation, deletion, transfer retries and rollback, staff permissions, unpriced items, replies, two simultaneous approvals for one unit, stale edits, expiry, cancellation, fulfilment and online backup integrity.

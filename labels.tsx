@@ -283,7 +283,7 @@ Object.assign(labels, {
     "Request too large. No records were saved.|ତଥ୍ୟ ବହୁତ ବଡ଼। ସଞ୍ଚୟ ହୋଇନାହିଁ।|डेटा बहुत बड़ा है। रिकॉर्ड नहीं सहेजे गए।",
   delete: "Delete my account|ମୋ ଖାତା ହଟାନ୍ତୁ|मेरा खाता हटाएँ",
   verifyEmail:
-    "Type your account email to confirm|ନିଶ୍ଚିତ କରିବାକୁ ଇମେଲ ଦିଅନ୍ତୁ|पुष्टि के लिए अपने खाते का ईमेल लिखें",
+    "Type your mobile number or email to confirm|ନିଶ୍ଚିତ କରିବାକୁ ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ ଦିଅନ୍ତୁ|पुष्टि के लिए अपना मोबाइल नंबर या ईमेल लिखें",
   deleteConfirm:
     "Permanently delete this account, farm records and requests? Device copies remain.|ଖାତା, ଖେତ ତଥ୍ୟ ଓ ଅନୁରୋଧ ସବୁଦିନ ପାଇଁ ହଟାଇବେ? ଫୋନ୍ କପି ରହିବ।|खाता, खेत के रिकॉर्ड और अनुरोध हमेशा के लिए हटाएँ? डिवाइस की प्रतियाँ रहेंगी।",
   cancelFirst:

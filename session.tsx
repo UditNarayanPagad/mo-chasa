@@ -1,3 +1,4 @@
+import { accountId } from "./mobile.mjs";
 import { credential, isPin, PinError } from "./device-pin";
 import { useState } from "react";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
@@ -59,6 +60,7 @@ export async function api(path: string, data?: object) {
 }
 export async function signIn(body: object) {
   const auth = await api("auth", body);
+  if (auth.sms) throw new ApiError(412, "verifyMobile");
   if (auth.confirmation) throw new ApiError(412);
   remember("");
   let current = await api("state");
@@ -79,6 +81,9 @@ export function problem(e: unknown, path: string) {
     [
       "mailLimit",
       "mailUnavailable",
+      "verifyMobile",
+      "badSms",
+      "smsUnavailable",
       "authDisabled",
       "passwordRejected",
     ].includes(e.reason)
@@ -172,6 +177,11 @@ export function AuthForm({
       onSubmit={async (e) => {
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
+        const id = accountId(email);
+        if (!id.includes("@") && !/^\+91[6-9]\d{9}$/.test(id))
+          return warn("badMobile");
+        values.email = id;
+        if (mode === "sms") return submit("auth", values);
         const raw = String(values.password);
         if (mode !== "login" && raw.trim().length < 6 && !isPin(raw))
           return warn("credentialRules");
@@ -195,20 +205,23 @@ export function AuthForm({
       <h2>{t(mode)}</h2>
       <p>
         {t(
-          mode === "register"
-            ? "registerHint"
-            : mode === "recover"
-              ? "recoveryHint"
-              : "loginHint",
+          mode === "sms"
+            ? "smsHint"
+            : mode === "register"
+              ? "registerHint"
+              : mode === "recover"
+                ? "recoveryHint"
+                : "loginHint",
         )}
       </p>
       <label>
-        {t("email")}
+        {t("contactId")}
         <input
           name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          type="email"
+          type="text"
+          readOnly={mode === "sms"}
           autoComplete="username"
           maxLength={200}
           required
@@ -228,9 +241,33 @@ export function AuthForm({
           />
         </label>
       )}
-      <Password key={mode} t={t} fresh={mode !== "login"} />
-      <small>{t("credentialRules")}</small>
-      {mode !== "login" && <p className="pinNote">{t("pinNote")}</p>}
+      {mode === "sms" ? (
+        <>
+          <label>
+            {t("smsCode")}
+            <input
+              name="smsCode"
+              required
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              pattern="[0-9]{4,10}"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => submit("resend", { email })}
+          >
+            {t("resendSms")}
+          </button>
+        </>
+      ) : (
+        <>
+          <Password key={mode} t={t} fresh={mode !== "login"} />
+          <small>{t("credentialRules")}</small>
+          {mode !== "login" && <p className="pinNote">{t("pinNote")}</p>}
+        </>
+      )}
       {(invalid || error) && (
         <p role={error === "confirmationSent" ? "status" : "alert"}>
           {t(invalid || error)}
@@ -321,6 +358,8 @@ export function Security({
           e.preventDefault();
           const form = e.currentTarget;
           const body = Object.fromEntries(new FormData(form));
+          if (action === "delete")
+            body.confirmEmail = accountId(String(body.confirmEmail));
           if (
             action === "delete" &&
             (body.confirmEmail !== email || !confirm(t("deleteConfirm")))
@@ -377,7 +416,7 @@ export function Security({
             {t("verifyEmail")}
             <input
               name="confirmEmail"
-              type="email"
+              type="text"
               required
               autoComplete="off"
             />
@@ -437,8 +476,21 @@ Object.assign(labels, {
   photoLimit:
     "Choose a JPG, PNG or WebP up to 10 MB.|୧୦ MB ଭିତରେ JPG, PNG ବା WebP ବାଛନ୍ତୁ।|10 MB तक का JPG, PNG या WebP चुनें।",
 
+  contactId:
+    "Mobile number (10 digits) or email|ମୋବାଇଲ ନମ୍ବର (୧୦ ଅଙ୍କ) ବା ଇମେଲ|मोबाइल नंबर (10 अंक) या ईमेल",
+  badMobile:
+    "Enter a 10-digit Indian mobile number or email.|୧୦ ଅଙ୍କର ଭାରତୀୟ ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ ଦିଅନ୍ତୁ।|10 अंकों का भारतीय मोबाइल नंबर या ईमेल डालें।",
+  sms: "Verify mobile|ମୋବାଇଲ ଯାଞ୍ଚ କରନ୍ତୁ|मोबाइल सत्यापित करें",
+  smsHint:
+    "Enter the code from the SMS. If needed, resend it.|SMS ରେ ଆସିଥିବା କୋଡ୍ ଦିଅନ୍ତୁ। ଆବଶ୍ୟକ ହେଲେ ପୁଣି ପଠାନ୍ତୁ।|SMS से मिला कोड डालें। ज़रूरत हो तो फिर भेजें।",
+  smsCode: "SMS code|SMS କୋଡ୍|SMS कोड",
+  resendSms: "Resend SMS|ପୁଣି SMS ପଠାନ୍ତୁ|SMS फिर भेजें",
+  badSms:
+    "Invalid or expired SMS code.|SMS କୋଡ୍ ଭୁଲ ବା ଅବଧି ଶେଷ।|SMS कोड गलत है या समाप्त हो गया।",
+  smsUnavailable:
+    "Mobile login is unavailable. Contact the shopkeeper or use email.|ମୋବାଇଲ ଲଗ୍ ଇନ୍ ଉପଲବ୍ଧ ନାହିଁ। ଇମେଲ ଦିଅନ୍ତୁ।|मोबाइल लॉग इन उपलब्ध नहीं है। ईमेल इस्तेमाल करें।",
   loginHint:
-    "Use the email and password you registered with Mo Chasa.|ମୋ ଚାଷରେ ଦିଆଯାଇଥିବା ଇମେଲ ଓ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|मो चासा में पंजीकृत ईमेल और पासवर्ड डालें।",
+    "Use the mobile number or email and password you registered with Mo Chasa.|ମୋ ଚାଷରେ ଦିଆଯାଇଥିବା ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ ଓ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|मो चासा में पंजीकृत मोबाइल नंबर या ईमेल और पासवर्ड डालें।",
   registerHint:
     "Create your Mo Chasa account to save fields and send requests.|ଖେତ ତଥ୍ୟ ରଖିବା ଓ ଅନୁରୋଧ ପାଇଁ ଖାତା ଖୋଲନ୍ତୁ।|खेत की जानकारी और अनुरोधों के लिए खाता बनाएँ।",
   newPass: "New password|ନୂଆ ପାସୱାର୍ଡ|नया पासवर्ड",
@@ -449,7 +501,7 @@ Object.assign(labels, {
   credentialRules:
     "Use a 4-digit PIN on this browser or a 6–128 character password on any device.|ଏହି ବ୍ରାଉଜରରେ ୪ ଅଙ୍କର ପିନ୍ ବା ସବୁ ଡିଭାଇସ ପାଇଁ ୬–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ।|इस ब्राउज़र पर 4 अंकों का पिन या सभी डिवाइस के लिए 6–128 अक्षर का पासवर्ड रखें।",
   pinNote:
-    "Use your own email. A PIN works only in this browser. Save a recovery code under Account security before clearing data or changing phones.|ନିଜ ଇମେଲ୍ ଦିଅନ୍ତୁ। ପିନ୍ କେବଳ ଏହି ବ୍ରାଉଜରରେ ଚାଲିବ। ଫୋନ ବଦଳାଇବା ବା ତଥ୍ୟ ହଟାଇବା ପୂର୍ବରୁ ଖାତା ସୁରକ୍ଷାରୁ କୋଡ୍ ରଖନ୍ତୁ।|अपना ईमेल दें। पिन इसी ब्राउज़र में चलेगा। फ़ोन बदलने या डेटा मिटाने से पहले खाता सुरक्षा से रिकवरी कोड सहेजें।",
+    "Use your own mobile number or email. A PIN works only in this browser. Save a recovery code under Account security before clearing data or changing phones.|ନିଜ ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ୍ ଦିଅନ୍ତୁ। ପିନ୍ କେବଳ ଏହି ବ୍ରାଉଜରରେ ଚାଲିବ। ଫୋନ ବଦଳାଇବା ବା ତଥ୍ୟ ହଟାଇବା ପୂର୍ବରୁ ଖାତା ସୁରକ୍ଷାରୁ କୋଡ୍ ରଖନ୍ତୁ।|अपना मोबाइल नंबर या ईमेल दें। पिन इसी ब्राउज़र में चलेगा। फ़ोन बदलने या डेटा मिटाने से पहले खाता सुरक्षा से रिकवरी कोड सहेजें।",
   pinMissing:
     "Use the browser where you created this PIN, or reset with your saved recovery code.|ପିନ୍ ତିଆରି କରିଥିବା ବ୍ରାଉଜର ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ବ୍ୟବହାର କରନ୍ତୁ।|पिन बनाने वाला ब्राउज़र या सहेजा रिकवरी कोड इस्तेमाल करें।",
   pinUnavailable:
@@ -457,9 +509,9 @@ Object.assign(labels, {
   strongPass:
     "Use a valid email and a password of 6–128 characters.|ସଠିକ ଇମେଲ ଓ ୬–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|सही ईमेल और 6–128 अक्षर का पासवर्ड दें।",
   duplicate:
-    "That email is registered. Sign in or use a saved recovery code.|ଇମେଲ ପଞ୍ଜୀକୃତ। ଲଗ୍ ଇନ୍ କରନ୍ତୁ କିମ୍ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ଦିଅନ୍ତୁ।|ईमेल पंजीकृत है। लॉग इन करें या रिकवरी कोड दें।",
+    "That mobile number or email is registered. Sign in or use a saved recovery code.|ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ ପଞ୍ଜୀକୃତ। ଲଗ୍ ଇନ୍ କରନ୍ତୁ କିମ୍ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ଦିଅନ୍ତୁ।|मोबाइल नंबर या ईमेल पंजीकृत है। लॉग इन करें या रिकवरी कोड दें।",
   badLogin:
-    "Email or password is incorrect. New here? Create an account first.|ଇମେଲ ବା ପାସୱାର୍ଡ ଭୁଲ। ନୂଆ ହେଲେ ଖାତା ଖୋଲନ୍ତୁ।|ईमेल या पासवर्ड गलत है। नए हैं तो पहले खाता बनाएँ।",
+    "Mobile number, email or password is incorrect. New here? Create an account first.|ମୋବାଇଲ ନମ୍ବର ବା ଇମେଲ ବା ପାସୱାର୍ଡ ଭୁଲ। ନୂଆ ହେଲେ ଖାତା ଖୋଲନ୍ତୁ।|मोबाइल नंबर या ईमेल या पासवर्ड गलत है। नए हैं तो पहले खाता बनाएँ।",
   expired:
     "Session expired. Please sign in again.|ପୁଣି ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|फिर से लॉग इन करें।",
   cookieError:

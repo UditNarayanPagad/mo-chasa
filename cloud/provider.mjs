@@ -2,8 +2,15 @@ import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { randomBytes, createHash } from "node:crypto";
-import { email, form, password } from "../schemas.mjs";
+import { identifier, form, password } from "../schemas.mjs";
 
+const mobile = (addr) => !addr.includes("@");
+const contact = (addr) => (mobile(addr) ? { phone: addr } : { email: addr });
+function confirmed(user) {
+  if (user?.email && user.email_confirmed_at) return user.email;
+  if (user?.phone_confirmed_at && /^\+?91[6-9]\d{9}$/.test(user.phone))
+    return "+" + user.phone.replace(/^\+/, "");
+}
 export function settings(env) {
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY } = env;
   const url = SUPABASE_URL?.trim().replace(/\/$/, "");
@@ -67,6 +74,15 @@ export function provider({ url, publishable, secret }, request) {
       if (path.startsWith("/auth/")) {
         const err = await response.json().catch(() => null);
         switch (err?.error_code ?? err?.code) {
+          case "phone_not_confirmed":
+            throw new AuthProblem(412, "verifyMobile");
+          case "otp_expired":
+            throw new AuthProblem(400, "badSms");
+          case "phone_exists":
+            throw new HTTPException(409);
+          case "phone_provider_disabled":
+          case "sms_send_failed":
+            throw new AuthProblem(503, "smsUnavailable");
           case "email_not_confirmed":
             throw new HTTPException(412);
           case "user_already_exists":
@@ -147,7 +163,7 @@ export function provider({ url, publishable, secret }, request) {
         if (e.status !== 401) throw e;
       }
     }
-    if (!user || !user.email_confirmed_at) {
+    if (!confirmed(user)) {
       if (refresh || access) clear(c);
       return null;
     }
@@ -159,7 +175,12 @@ export function provider({ url, publishable, secret }, request) {
       !z.uuid().safeParse(claims.session_id).success
     )
       throw new HTTPException(401);
-    return { uid: user.id, sid: claims.session_id, email: user.email, access };
+    return {
+      uid: user.id,
+      sid: claims.session_id,
+      email: confirmed(user),
+      access,
+    };
   }
   async function state(c) {
     const user = await identify(c);
@@ -182,26 +203,44 @@ export function provider({ url, publishable, secret }, request) {
   }
   const signIn = (addr, pw, invalid = 401) =>
     auth("token?grant_type=password", {
-      body: { email: addr, password: pw },
+      body: { ...contact(addr), password: pw },
       invalid,
     });
   async function login(c, input) {
+    if (input.smsCode !== undefined) {
+      const addr = identifier.parse(input.email);
+      if (!mobile(addr)) throw new HTTPException(400);
+      const token = z
+        .string()
+        .regex(/^\d{4,10}$/)
+        .parse(input.smsCode);
+      await rate(c, addr);
+      const result = await auth("verify", {
+        body: { phone: addr, type: "sms", token },
+        invalid: 401,
+      });
+      if (confirmed(result.user) !== addr) throw new HTTPException(401);
+      cookies(c, result);
+      return c.json({ email: addr });
+    }
     const { email: addr, password: pw, register } = form.parse(input);
     await rate(c, addr);
     if (register) password.parse(pw);
     const result = register
-      ? await auth("signup", { body: { email: addr, password: pw } })
+      ? await auth("signup", { body: { ...contact(addr), password: pw } })
       : await signIn(addr, pw);
     if (register && !result.access_token)
-      return c.json({ confirmation: true }, 202);
-    if (!result.user?.email_confirmed_at) throw new HTTPException(412);
+      return c.json({ confirmation: true, sms: mobile(addr) }, 202);
+    if (confirmed(result.user) !== addr) throw new HTTPException(401);
     cookies(c, result);
-    return c.json({ email: result.user.email });
+    return c.json({ email: addr });
   }
   async function resend(c, input) {
-    const addr = email.parse(input.email);
+    const addr = identifier.parse(input.email);
     await rate(c, addr);
-    await auth("resend", { body: { type: "signup", email: addr } });
+    await auth("resend", {
+      body: { type: mobile(addr) ? "sms" : "signup", ...contact(addr) },
+    });
     return c.json(true);
   }
   async function logout(c, user) {
@@ -210,7 +249,7 @@ export function provider({ url, publishable, secret }, request) {
     return c.json(true);
   }
   async function recover(c, input) {
-    const addr = email.parse(input.email);
+    const addr = identifier.parse(input.email);
     const code = z
       .string()
       .trim()

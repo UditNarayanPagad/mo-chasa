@@ -1,4 +1,5 @@
-import { email, password, form } from "./schemas.mjs";
+import { accountId } from "./mobile.mjs";
+import { identifier, password, form } from "./schemas.mjs";
 import { transaction } from "./commerce.mjs";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -95,10 +96,7 @@ export function accounts(app, db, { preview, secure }) {
         return c.body(null, 400);
       if (["/api/auth", "/api/security", "/api/recover"].includes(c.req.path)) {
         const addr =
-          c.get("user")?.email ||
-          String(value.email || "")
-            .trim()
-            .toLowerCase();
+          c.get("user")?.email || accountId(String(value.email || ""));
         if (active >= 4 || limit("password:" + digest(addr), 15, 5 * 60000))
           return c.body(null, 429);
         active++;
@@ -256,7 +254,7 @@ export function accounts(app, db, { preview, secure }) {
   app.post("/api/recover", async (c) => {
     const result = z
       .object({
-        email,
+        email: identifier,
         code: z
           .string()
           .trim()

@@ -218,6 +218,59 @@ test("Store and farmer dashboards", async (t) => {
       await click("Sign in");
       await page.locator(".bigValue").waitFor();
       await capture("admin");
+      await click("Shop & updates");
+      await page
+        .locator("summary")
+        .filter({ hasText: "Market prices" })
+        .click();
+      const daily = page.locator(".dailyMarket");
+      await daily.locator("input").fill("Cuttack Paddy");
+      const arrival_date = new Date()
+        .toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" })
+        .split("-")
+        .reverse()
+        .join("/");
+      const link = new URL(
+        await daily.locator(".googleLink").getAttribute("href"),
+      );
+      assert.ok(link.searchParams.get("q").includes(arrival_date));
+      assert.ok(link.searchParams.get("q").includes("Cuttack Paddy"));
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await click("Copy prompt");
+      await daily.getByText("Prompt copied").waitFor();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      assert.ok(
+        copied.includes(arrival_date) && copied.includes("modal_price"),
+      );
+      const paste = daily.locator("textarea").last();
+      await paste.fill('{"records":[]}');
+      await daily.locator('[role="alert"]').waitFor();
+      await paste.fill(
+        JSON.stringify({
+          records: [
+            {
+              arrival_date,
+              state: "Odisha",
+              district: "Cuttack",
+              market: "Banki",
+              commodity: "Paddy",
+              modal_price: "2140",
+            },
+          ],
+        }),
+      );
+      await daily.locator(".dailyReview").getByText(/Banki/).waitFor();
+      await page.setViewportSize({ width: 375, height: 810 });
+      await capture("daily");
+      await page.setViewportSize({ width: 1366, height: 940 });
+      const imported = page.waitForResponse((r) =>
+        r.url().endsWith("/api/import"),
+      );
+      await daily.locator("button").last().click();
+      assert.equal((await imported).status(), 200);
+
       await click("Inventory");
       await page.getByRole("searchbox").fill("paddy");
       assert.equal(await page.locator(".inventoryRow").count(), 1);

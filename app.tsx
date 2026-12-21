@@ -1,3 +1,4 @@
+import { DailyMarket } from "./daily-market";
 import { FieldDiary, assessment, ScanReport } from "./fieldwork";
 import { uploadProduct } from "./product-photo";
 import { Google } from "./search";
@@ -245,7 +246,7 @@ function App() {
     },
     [photo],
   );
-  const authPage = ["login", "register", "recover"].includes(form);
+  const authPage = ["login", "register", "recover", "sms"].includes(form);
   const t = (k: string) => {
     const value = Object.hasOwn(labels, k) ? labels[k] : k;
     return value.split("|")[lang] || value.split("|")[0];
@@ -411,7 +412,7 @@ function App() {
       if (path === "decision") M("updated");
 
       if (path === "resend") {
-        M("confirmationSent");
+        M(form === "sms" ? "smsHint" : "confirmationSent");
         return;
       }
       if (path === "recover") {
@@ -444,6 +445,11 @@ function App() {
       await refresh();
     } catch (e) {
       const reason = problem(e, path);
+      if (reason === "verifyMobile") {
+        S("sms");
+        M("");
+        return;
+      }
       if (reason === "confirmAccount") S("login");
       if (reason === "conflict") await refresh();
       if (reason === "expired") {
@@ -1997,7 +2003,15 @@ function App() {
                   <details key={k}>
                     <summary>{t(k)}</summary>
                     {button("add", () => open(k))}
-                    {k === "market" && <p>{t("mandiFile")}</p>}
+                    {k === "market" && (
+                      <DailyMarket
+                        t={t}
+                        busy={busy}
+                        publish={(reports) =>
+                          send("import", { kind: k, reports })
+                        }
+                      />
+                    )}
                     {["market", "weather"].includes(k) && (
                       <label>
                         {t("import")}

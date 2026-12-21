@@ -33,3 +33,13 @@ Follow [account provisioning](SETUP.md) before collecting requests. In Account �
 - Open **/admin** on the same host or select **Account → Manage shop**. A shop administrator sees pending requests, low stock, popular items, recent sales and the rental calendar. Use Inventory to set prices, descriptions, quantities and low stock thresholds. Stock counts represent available units after approved holds.
 - Sales & expenses records purchases, stock losses, shop costs and over-the-counter sales. A completed reservation or rental produces one unpaid entry. Record payment when collected. Printable receipts acknowledge payment. Tax invoice generation and online payment processing are unavailable.
 - See [deployment](DEPLOYMENT.md) for the Docker and Node options. A new installation has a separate database. The preview account and business records are excluded from the repository.
+
+### Daily market prices
+
+Open **Shop & updates → Market prices** in the administrator dashboard. Enter an optional district, mandi or crop and use **Search Google** to find the official reports. **Copy prompt** copies the requested AGMARKNET fields and JSON format for a search assistant with access to current sources. Both use today's Indian date. If official figures are unavailable, wait for publication.
+
+Cross-check the source, licence, arrival date and modal price per quintal before publishing. Paste the JSON into the review box for up to 50 Odisha records dated today. Check every row and confirm publication. The existing file upload remains available for reviewed exports. Searches and publication are manual.
+
+### Mobile accounts
+
+Farmers can enter a 10-digit Indian mobile number instead of an email. Before using phone accounts on Vercel, follow the [Supabase migration and SMS instructions](VERCEL.md#mobile-registration). Store a recovery code securely. Local SQLite installations do not verify phone ownership.

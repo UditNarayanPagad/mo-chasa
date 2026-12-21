@@ -4,9 +4,17 @@ Use this guide for a new hosted shop. The web frontend and Node 24 API deploy to
 
 Check [Vercel plan eligibility](https://vercel.com/docs/plans/hobby) before deploying. Hobby is for personal, non-commercial use. A business shop should use a plan that allows commercial use. Check [Supabase quotas](https://supabase.com/pricing) and backup requirements. This repository does not purchase any services.
 
+## Mobile registration
+
+After the first two migrations, run [202612210003_mobile.sql](supabase/migrations/202612210003_mobile.sql) once in the Supabase SQL Editor. Existing email logins remain valid. The new migration accepts confirmed Indian phone identities and invalidates recovery codes after phone changes.
+
+Under **Authentication → Sign In / Providers → Phone**, enable phone sign-up, configure a [supported SMS provider](https://supabase.com/docs/guides/auth/phone-login), and require phone confirmation. Check India SMS template and sender requirements with your provider. SMS charges may apply. Configure SMS rate limits before enabling registrations. Verify delivery on a number you control.
+
+Farmers can use an Indian mobile number with or without +91 instead of email. Choose a password or a device PIN, verify the SMS code, and save a recovery code under Account security. Phone users share their number with the shop when submitting requests. Shop administrator setup still requires a confirmed email. The standalone SQLite installation accepts mobile numbers as unverified usernames and never sends SMS.
+
 ## Existing Supabase project
 
-If you already installed 202612210001_mo_chasa.sql, run **only** [202612210002_supplies.sql](supabase/migrations/202612210002_supplies.sql) in SQL Editor. It adds missing sprayers, parts and fertilizer listings, preserves existing stock and limits the shop to one administrator. It never deletes users. If more than one administrator already exists, review the roles before proceeding. Use a trusted administrator account with a long password. Redeploy the latest main branch on Vercel if automatic deployments are off.
+If you already installed 202612210001_mo_chasa.sql, first apply [202612210002_supplies.sql](supabase/migrations/202612210002_supplies.sql) in SQL Editor if still pending. Then apply the mobile migration above. The supplies migration adds missing sprayers, parts and fertilizer listings, preserves existing stock and limits the shop to one administrator. It never deletes users. If more than one administrator already exists, review the roles before proceeding. Use a trusted administrator account with a long password. Redeploy the latest main branch on Vercel if automatic deployments are off.
 
 To review old test accounts, first confirm the owner's email and UUID under **Authentication → Users**. Remove only the intended test accounts through the Supabase dashboard, one at a time. Keep the verified shopkeeper. Account deletion permanently removes linked private farm data. Resolve any open reservations or rentals first. No migration deletes user accounts, including on repeat deployments.
 

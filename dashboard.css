@@ -1725,3 +1725,33 @@ button.compareJump {
     object-position: 50% 30%;
   }
 }
+.dailyMarket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #f2f7ef;
+}
+.dailyMarket textarea {
+  width: 100%;
+  font: 0.9rem/1.5 monospace;
+  resize: vertical;
+}
+.dailyMarket .filters {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dailyMarket p {
+  margin: 0;
+}
+.dailyReview {
+  max-height: 240px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dailyReview p {
+  padding: 8px 0;
+  border-bottom: 1px solid #d5dfd1;
+}

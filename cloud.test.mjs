@@ -51,12 +51,15 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
   await db.exec(`
     create role anon;create role authenticated;create role service_role;
     create schema auth; create schema storage;
-    create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz,encrypted_password text);
+    create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz,encrypted_password text,phone text unique, phone_confirmed_at timestamptz);
     create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,created_at timestamptz default now());
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   `);
   const rows = async (sql, ...args) => (await db.query(sql, args)).rows;
   await db.exec(migration);
+  await db.exec(
+    readFileSync("supabase/migrations/202612210003_mobile.sql", "utf8"),
+  );
   const additions = readFileSync(
     "supabase/migrations/202612210002_supplies.sql",
     "utf8",
@@ -146,27 +149,47 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
       }
       assert.equal(key, env.SUPABASE_PUBLISHABLE_KEY);
       if (path === "/auth/v1/resend") {
+        if (body.phone) {
+          assert.equal(body.type, "sms");
+          return reply({});
+        }
         assert.equal(body.type, "signup");
         resent.push(body.email);
         return new Response("", { status: 200 });
       }
       if (path === "/auth/v1/signup") {
         await rows(
-          "insert into auth.users values($1,$2,null,$3)",
+          "insert into auth.users values($1,$2,null,$3,$4,null)",
           randomUUID(),
           body.email,
           body.password,
+          body.phone?.slice(1) ?? null,
         );
         return reply({ email: body.email });
       }
-      if (path === "/auth/v1/token?grant_type=password") {
+      if (
+        path === "/auth/v1/token?grant_type=password" ||
+        path === "/auth/v1/verify"
+      ) {
+        if (path.endsWith("/verify")) {
+          if (body.type !== "sms" || body.token !== "123456")
+            return reply({ error_code: "otp_expired" }, 400);
+          await rows(
+            "update auth.users set phone_confirmed_at=now() where phone=$1",
+            body.phone.slice(1),
+          );
+        }
         const [user] = await rows(
-          "select id,email,email_confirmed_at from auth.users where email=$1 and encrypted_password=$2",
+          "select id,email,email_confirmed_at,phone,phone_confirmed_at from auth.users where (email=$1 or phone=$3) and (encrypted_password=$2 or $4)",
           body.email,
           body.password,
+          body.phone?.slice(1) ?? null,
+          path.endsWith("/verify"),
         );
         if (!user) return reply({}, 400);
-        if (!user.email_confirmed_at)
+        if (user.phone && !user.phone_confirmed_at)
+          return reply({ error_code: "phone_not_confirmed" }, 400);
+        if (!user.email_confirmed_at && !user.phone_confirmed_at)
           return reply({ error_code: "email_not_confirmed" }, 400);
         const sid = randomUUID();
         await rows(
@@ -588,6 +611,17 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
       await signup.fill("[name=password]", "082156");
       await press("Sign in");
       await signup.getByText(email, { exact: true }).waitFor();
+      await press("Sign out");
+      await signup.locator(".hero").waitFor();
+      await press("Account");
+      await press("Create account");
+      await signup.fill("[name=email]", "87654 32109");
+      await signup.fill("[name=password]", "518740");
+      await press("Create account");
+      await press("Resend SMS");
+      await signup.fill("[name=smsCode]", "123456");
+      await press("Verify mobile");
+      await signup.getByText("+918765432109", { exact: true }).waitFor();
       await signup.close();
       await page.goto(origin + "/admin#access_token=throwaway&type=signup");
       await click("English");
@@ -725,6 +759,33 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
     },
   );
 
+  await t.test(
+    "Indian mobile registration, SMS, password, recovery and deletion",
+    async () => {
+      const send = client(),
+        email = "+919876543210";
+      await send("auth", login("1111111111", true), 400);
+      assert.equal(
+        (await send("auth", login("98765 43210", true), 202)).sms,
+        true,
+      );
+      await send("auth", login(email), 412);
+      await send("resend", { email });
+      await send("auth", { email, smsCode: "123457" }, 400);
+      await send("auth", { email, smsCode: "123456" });
+      assert.equal((await send()).user.email, email);
+      await send("logout", {});
+      await send("auth", login("९८७६५४३२१०"));
+      const { code } = await send("security", { action: "code", password: pw });
+      await send("recover", { email, code, password: "614890" });
+      await send("auth", { ...login(email), password: "614890" });
+      await send("security", {
+        action: "delete",
+        confirmEmail: email,
+        password: "614890",
+      });
+    },
+  );
   await t.test(
     "Shop recovery targets only the confirmed admin and accepts a six-digit replacement once",
     async () => {

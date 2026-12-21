@@ -159,7 +159,7 @@ test("Demo preview", async (t) => {
     "Four digit PIN stays bound to the registering browser",
     async () => {
       const { p, click, fill } = await setup();
-      const account = { email: "device@example.org", password: "0246" };
+      const account = { email: "+919876543210", password: "0246" };
       const sent = [];
       p.on("request", (req) => {
         if (req.url().endsWith("/api/auth"))
@@ -176,8 +176,8 @@ test("Demo preview", async (t) => {
       await click("Sign in");
       await fill({ ...account, password: "0247" });
       await click("Sign in");
-      await p.getByText(/Email or password is incorrect/).waitFor();
-      await fill(account);
+      await p.getByText(/email or password is incorrect/).waitFor();
+      await fill({ ...account, email: "98765 43210" });
       await click("Sign in");
       await p.locator(".auth").waitFor({ state: "hidden" });
       await click("Account");
