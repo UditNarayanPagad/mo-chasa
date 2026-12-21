@@ -360,6 +360,18 @@ test("Demo preview", async (t) => {
       await click("Weather");
       await p.locator(".week").waitFor();
       assert.equal(hits.length, 2);
+      await p.context().grantPermissions(["geolocation"]);
+      await p.context().setGeolocation({ latitude: 12.96, longitude: 80.22 });
+      const forecast = p.waitForRequest((r) =>
+        r.url().includes("lat=12.96&lon=80.22"),
+      );
+      await click("Use my location");
+      await forecast;
+      await p
+        .locator(".forecast h2")
+        .filter({ hasText: "Near Perungudi · Tamil Nadu" })
+        .waitFor();
+      await check("gps");
       await p.close();
     },
   );

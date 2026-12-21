@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { forecast, metURL } from "./forecast.mjs";
 import { Picture } from "./resources";
-import { directory, type Town } from "./places";
+import { directory, nearestTown, type Town } from "./places";
 type Weather = ReturnType<typeof forecast>;
 type Translate = (s: string) => string;
 const capital: Town = ["Bhubaneswar", "Odisha", 20.272, 85.834];
@@ -97,6 +97,16 @@ export function WeatherPanel({
   const [direct, allow] = useState(false);
   const lang = ["en", "or", "hi"][Number(getPref("lang") ?? 1)] || "en";
   const [name, region, lat, lon] = town;
+  // An empty region keeps GPS coordinates out of saved towns and forecast caches.
+  const nearby = useMemo(
+    () => (region ? undefined : nearestTown(towns, lat, lon)),
+    [region, towns, lat, lon],
+  );
+  const heading = region
+    ? name + " · " + region
+    : nearby
+      ? t("nearPlace") + " " + nearby[0] + " · " + nearby[1]
+      : t("currentPlace");
   const source = metURL(lat, lon);
   function choose(p: Town) {
     select([...p]);
@@ -250,8 +260,7 @@ export function WeatherPanel({
     return (
       <button type="button" className="weatherMini" onClick={expand}>
         <span className="city">
-          <MapPin size={18} /> {name}
-          {region && " · " + region}
+          <MapPin size={18} /> {heading}
         </span>
         {now && days ? (
           <>
@@ -327,7 +336,7 @@ export function WeatherPanel({
                       b = Number(pos.coords.longitude.toFixed(2));
                     if (a < 6 || a > 38 || b < 67 || b > 98)
                       return setGPS("noTown");
-                    choose([a + "° N, " + b + "° E", "", a, b]);
+                    choose(["", "", a, b]);
                   },
                   () => setGPS("noGPS"),
                   { timeout: 10000 },
@@ -376,7 +385,7 @@ export function WeatherPanel({
         {now && <Picture index="/weather.webp" alt="" />}
         <div>
           <h2>
-            <MapPin /> {name} {region && "· " + region}
+            <MapPin /> {heading}
             {town[4] && " · " + town[4]}
           </h2>
           {town[4] && <p>{t(town[5] ? "pinEstimate" : "postalEstimate")}</p>}

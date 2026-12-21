@@ -70,3 +70,19 @@ export function directory(rows: Town[]) {
       .map((x) => x.town);
   };
 }
+
+// GPS labels are approximate. Skip PIN centroids shared by unrelated villages.
+export function nearestTown(rows: Town[], lat: number, lon: number) {
+  const scale = Math.cos((lat * Math.PI) / 180);
+  let closest: Town | undefined;
+  let distance = 25; // km
+  for (const town of rows) {
+    if (town[5]) continue;
+    const km = 111.2 * Math.hypot(town[2] - lat, (town[3] - lon) * scale);
+    if (km < distance) {
+      distance = km;
+      closest = town;
+    }
+  }
+  return closest;
+}

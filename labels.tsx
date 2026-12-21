@@ -132,6 +132,8 @@ Object.assign(labels, {
 Object.assign(labels, {
   week: "7-day forecast|୭ ଦିନର ପୂର୍ବାନୁମାନ|7 दिन का पूर्वानुमान",
   town: "Village, town or PIN code|ଗାଁ, ସହର ବା ପିନ୍ କୋଡ୍|गाँव, शहर या पिन कोड",
+  nearPlace: "Near|ନିକଟସ୍ଥ ସ୍ଥାନ ·|नज़दीकी स्थान ·",
+  currentPlace: "My location|ମୋ ଅବସ୍ଥାନ|मेरी जगह",
   gps: "Use my location|ମୋ ଅବସ୍ଥାନ|मेरी जगह",
   noTown:
     "Try a nearby post office, village with district, PIN code or GPS.|ନିକଟ ସହର କିମ୍ବା GPS ବାଛନ୍ତୁ।|पास का शहर या GPS चुनें।",
