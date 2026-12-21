@@ -2,6 +2,10 @@
 
 GET /healthz checks the process and database. GET /api/state returns public rows, user when signed in, role-scoped private rows, demo and shopConfigured. Administrators also receive the latest 100 inventory movements. API responses are not cached. Use JSON and X-Mo set to 1 on POST. Preserve the session cookie.
 
+## Vercel differences
+
+The cloud API uses Supabase Auth. A registration that needs email confirmation returns 202 and confirmation set to true. An unconfirmed login returns 412. After clicking the confirmation link, sign in again. GET /api/healthz checks the database function. GET /api/state includes cloud set to true. The tab ticket route is unavailable. POST /api/image takes a JPEG body up to 512 KiB with X-Mo and administrator cookies. It returns a public product image UUID in photo. Supply photo on product saves to retain the image. The built-in illustration remains available.
+
 ## Authentication
 
 - POST /api/auth takes email, password and a boolean register. Verify the matching account via GET /api/state before treating authentication as complete. Browser preview can exchange its temporary ticket once via POST /api/tab. Production does not expose this route.
@@ -11,7 +15,7 @@ GET /healthz checks the process and database. GET /api/state returns public rows
 
 ## Records and requests
 
-- POST /api/save accepts kind and flat fields, plus id to update. See schemas in server.mjs. POST /api/remove takes id. A farm accepts optional variety, soilType, waterSource, target and notes. Diary, expense, assessment and task records can reference a farm the same user owns with fieldId. Remove or unlink dependent records before deleting a field.
+- POST /api/save accepts kind and flat fields, plus id to update. See schemas.mjs. POST /api/remove takes id. A farm accepts optional variety, soilType, waterSource, target and notes. Diary, expense, assessment and task records can reference a farm the same user owns with fieldId. Remove or unlink dependent records before deleting a field.
 - POST /api/transfer accepts a UUID deviceId and an array of up to 500 device rows, subject to the 64 KiB body limit. A transaction maps local field references to account IDs and skips previously copied records.
 - Product edits return the current revision in state. Resubmit that revision on edit. Set reservable to the string on to allow pickup of a non-machine product. Omit it to disable new reservations. Products support a local illustration index and pack.
 - Enquiries require product and notes. Bookings require product and date in YYYY-MM-DD format. Reservations require product, quantity and the current revision. Submissions await review. A pickup request expires in 24 hours. Approval holds stock for 48 hours. Rental capacity is per machine listing and IST date. Unpriced listings cannot be approved until stocked.

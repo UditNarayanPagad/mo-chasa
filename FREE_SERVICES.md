@@ -2,6 +2,10 @@
 
 Mo Chasa requires no paid subscriptions or API keys for the current local features.
 
+## Hosted services
+
+See [VERCEL.md](VERCEL.md) for the separate cloud option. It needs project credentials, a suitable hosting plan, database and image storage allowances and a configured email sender for general registration. Review [Vercel limits](https://vercel.com/docs/limits), [Hobby eligibility](https://vercel.com/docs/plans/hobby) and [Supabase plans](https://supabase.com/pricing) before use. No paid services are provisioned automatically.
+
 ## Weather
 
 The application uses [MET Norway Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation). The provider’s official [guide](https://github.com/metno/weatherapi-docs/blob/master/doc/locationforecast/HowTO.md), [terms](https://github.com/metno/weatherapi-docs/blob/master/doc/TermsOfService.md), [data model](https://github.com/metno/weatherapi-docs/blob/master/doc/locationforecast/datamodel.md) and [licence](https://github.com/metno/weatherapi-docs/blob/master/doc/License.md) were reviewed via its documentation repository. Forecasts are derived from MET Norway data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). There is no service guarantee. The global model estimates weather over a region. It cannot substitute for a sensor in a field or official warnings.

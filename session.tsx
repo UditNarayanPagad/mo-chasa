@@ -52,6 +52,7 @@ export async function api(path: string, data?: object) {
 }
 export async function signIn(body: object) {
   const auth = await api("auth", body);
+  if (auth.confirmation) throw new ApiError(412);
   remember("");
   let current = await api("state");
   if (!current.user && auth.ticket) {
@@ -65,6 +66,9 @@ export async function signIn(body: object) {
 }
 export function problem(e: unknown, path: string) {
   if (!(e instanceof ApiError)) return "networkError";
+  if (e.status === 412) return "confirmAccount";
+  if (e.status === 503) return "serviceDown";
+  if (e.status === 415) return "photoLimit";
   if (e.status === 413) return "tooLarge";
   if (e.status === 429) return "slowDown";
   if (e.status === 428) return "cookieError";
@@ -338,6 +342,20 @@ export function Security({
   );
 }
 Object.assign(labels, {
+  serviceDown:
+    "Server unavailable. Check the Supabase setup or try again later.|ସର୍ଭର ଉପଲବ୍ଧ ନାହିଁ। ପରେ ଚେଷ୍ଟା କରନ୍ତୁ।|सर्वर उपलब्ध नहीं है। बाद में प्रयास करें।",
+  confirmAccount:
+    "Check your email for a confirmation link, then sign in. If already confirmed, sign in now.|ଇମେଲ ଲିଙ୍କରେ ନିଶ୍ଚିତ କରି ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|ईमेल लिंक से पुष्टि करें और फिर लॉग इन करें।",
+  confirmed:
+    "Sign in with your confirmed email.|ନିଶ୍ଚିତ ଇମେଲରେ ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|पुष्टि किए गए ईमेल से लॉग इन करें।",
+  confirmationFailed:
+    "This email link is invalid or expired. Request a fresh one.|ଇମେଲ ଲିଙ୍କ ଅବୈଧ। ନୂଆ ଲିଙ୍କ ମାଗନ୍ତୁ।|ईमेल लिंक अमान्य है। नया लिंक मांगें।",
+  publicProductPhoto:
+    "Public product photo (optional)|ସାର୍ବଜନୀନ ଉତ୍ପାଦ ଫଟୋ (ଇଚ୍ଛାଧୀନ)|सार्वजनिक उत्पाद फ़ोटो (वैकल्पिक)",
+  clearPhoto: "Use illustration instead|ଚିତ୍ର ବ୍ୟବହାର କରନ୍ତୁ|चित्र का उपयोग करें",
+  photoLimit:
+    "Choose a JPG, PNG or WebP up to 10 MB.|୧୦ MB ଭିତରେ JPG, PNG ବା WebP ବାଛନ୍ତୁ।|10 MB तक का JPG, PNG या WebP चुनें।",
+
   loginHint:
     "Use the email and password you registered with Mo Chasa.|ମୋ ଚାଷରେ ଦିଆଯାଇଥିବା ଇମେଲ ଓ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|मो चासा में पंजीकृत ईमेल और पासवर्ड डालें।",
   registerHint:

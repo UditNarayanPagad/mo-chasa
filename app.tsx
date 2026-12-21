@@ -1,3 +1,4 @@
+import { uploadProduct } from "./product-photo";
 import { Admin } from "./admin";
 import { Planner } from "./planner";
 import { exportCsv } from "./reports";
@@ -18,6 +19,7 @@ import { reportsFromFile } from "./mandi.mjs";
 import { readList, getPref, setPref } from "./storage";
 import { snapshot } from "./local";
 import {
+  ApiError,
   AuthForm,
   Security,
   signIn,
@@ -74,6 +76,7 @@ type Data = {
   movements?: Row[];
   user?: { email: string; role: string };
   demo?: boolean;
+  cloud?: boolean;
   shopConfigured?: boolean;
 };
 const icons: Record<string, typeof House> = {
@@ -158,6 +161,14 @@ const numeric =
     ),
   checks = "spots bugs wilt recent wet wide".split(" ");
 const requestKinds = ["reservation", "booking", "enquiry", "help"];
+// Supabase's default confirmation email returns to the Site URL. Discard the
+// fragment before navigation and sign in using the HttpOnly session endpoint.
+const confirmation = (() => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (!params.has("access_token") && !params.has("error_code")) return "";
+  history.replaceState(null, "", location.pathname + location.search);
+  return params.has("error_code") ? "confirmationFailed" : "confirmed";
+})();
 function App() {
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "Asia/Kolkata",
@@ -196,11 +207,12 @@ function App() {
     [adminTab, selectAdmin] = state("overview"),
     [month, filterMonth] = state(""),
     [data, D] = state<Data>({ rows: [] }),
-    [form, S] = state(""),
+    [form, S] = state(confirmation ? "login" : ""),
     [row, R] = state<Row>({}),
-    [msg, M] = state(""),
+    [msg, M] = state<string>(confirmation),
     [busy, B] = state(false),
     [offline, O] = state(false),
+    [unavailable, serviceDown] = state(false),
     [q, Q] = state(""),
     [cat, C] = state("all"),
     [idx, I] = state(0),
@@ -232,9 +244,16 @@ function App() {
       const result = await api("state");
       if (rev !== version.current) return;
       D(result);
+      serviceDown(false);
       O(false);
-    } catch {
+    } catch (e) {
       if (rev !== version.current) return;
+      if (e instanceof ApiError && e.status === 401) {
+        D({ rows: [] });
+        M("expired");
+        return;
+      }
+      serviceDown(e instanceof ApiError && e.status === 503);
       O(true);
     }
   }
@@ -299,7 +318,7 @@ function App() {
     M("");
     scrollTo(0, 0);
   }
-  async function send(path: string, d: object) {
+  async function send(path: string, d: object, file?: File) {
     if (inFlight.current) return;
     inFlight.current = true;
     B(true);
@@ -339,6 +358,8 @@ function App() {
         scrollTo(0, 0);
         return;
       }
+      if (path === "save" && file)
+        d = { ...d, photo: await uploadProduct(file) };
       const response = await api(path, d);
       if (path === "import") M(response.added ? "recorded" : "alreadyCopied");
       if (path === "transfer") M(response.added ? "copied" : "alreadyCopied");
@@ -374,6 +395,7 @@ function App() {
       await refresh();
     } catch (e) {
       const reason = problem(e, path);
+      if (reason === "confirmAccount") S("login");
       if (reason === "conflict") await refresh();
       if (reason === "expired") {
         D({ rows: [] });
@@ -390,7 +412,13 @@ function App() {
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d: Row = {};
-    for (const [key, v] of new FormData(e.currentTarget))
+    const fd = new FormData(e.currentTarget);
+    const file = fd.get("productPhoto");
+    if (form === "product" && row.photo && !fd.has("clearPhoto"))
+      d.photo = row.photo;
+    fd.delete("productPhoto");
+    fd.delete("clearPhoto");
+    for (const [key, v] of fd)
       if (String(v).trim())
         d[key] = numeric.includes(key) ? Number(v) : String(v).trim();
     if (form === "farm" && d.target && d.target < d.date) {
@@ -420,13 +448,17 @@ function App() {
       S("");
       return;
     }
-    send("save", {
-      kind: form,
-      id: row.id,
-      product: row.product,
-      revision: row.revision,
-      ...d,
-    });
+    send(
+      "save",
+      {
+        kind: form,
+        id: row.id,
+        product: row.product,
+        revision: row.revision,
+        ...d,
+      },
+      file instanceof File && file.size ? file : undefined,
+    );
   }
   const button = (k: string, action: () => void, cls = "") => (
     <button key={k} className={cls} onClick={action} disabled={busy}>
@@ -601,6 +633,8 @@ function App() {
                     ![
                       "kind",
                       "image",
+                      "photo",
+                      "imageUrl",
                       "id",
                       "name",
                       "created",
@@ -795,6 +829,25 @@ function App() {
           ₹{row.price} / {row.pack || t("unit")} · {t("stock")} {row.stock} ·{" "}
           {t("holdPolicy")}
         </p>
+      )}
+      {form === "product" && data.cloud && admin && (
+        <>
+          <label>
+            {t("publicProductPhoto")}
+            <input
+              type="file"
+              name="productPhoto"
+              accept="image/jpeg,image/png,image/webp"
+            />
+            <small>{t("photoLimit")}</small>
+          </label>
+          {row.photo && (
+            <label>
+              <input type="checkbox" name="clearPhoto" />
+              {t("clearPhoto")}
+            </label>
+          )}
+        </>
       )}
       {form === "product" && (
         <label>
@@ -2044,7 +2097,7 @@ function App() {
           )}
           <div className="utilityActions">
             {offline ? (
-              <small>{t("offline")}</small>
+              <small>{t(unavailable ? "serviceDown" : "offline")}</small>
             ) : (
               data.demo && <small>{t("demo")}</small>
             )}

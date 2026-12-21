@@ -1,0 +1,11 @@
+.data
+.env*
+dist
+node_modules
+*.db*
+*.sqlite*
+*.pem
+*.log
+*.bak
+supabase/.temp
+supabase/.branches

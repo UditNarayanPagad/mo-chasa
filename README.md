@@ -1,6 +1,6 @@
 # Mo Chasa · ମୋ ଚାଷ
 
-Mo Chasa is a multilingual farm record book and shop for Odisha. It runs on Node 24 with React, TypeScript and SQLite. Start with the [setup guide](SETUP.md), then review [test coverage](TEST_REPORT.md), [progress](PROGRESS.md) and [public launch requirements](DEPLOYMENT.md).
+Mo Chasa is a multilingual farm record book and shop for Odisha. For hosting, follow the [Vercel + Supabase setup](VERCEL.md) for the PostgreSQL migration, environment variables and shopkeeper login. Local and Docker installs use Node 24 and SQLite. Start with the [setup guide](SETUP.md), then review [test coverage](TEST_REPORT.md), [progress](PROGRESS.md) and [public launch requirements](DEPLOYMENT.md).
 
     npm ci
     npm run build

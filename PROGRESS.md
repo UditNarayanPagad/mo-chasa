@@ -13,9 +13,9 @@
 
 The operator must verify an account before promotion, publish real stock, supply business details and validate product restrictions. The preview does not confer staff privileges on any existing registration. Use SETUP.md and DEPLOYMENT.md.
 
-Local authentication uses an email identifier. Supabase, verified email, OAuth, MFA, automatic mandi updates, official programme synchronization, payments, SMS, push, AI disease classification, cloud speech, expert case routing and public hosting are not configured. Some require credentials, licensed datasets, provider review or paid arrangements. No billing has been enabled.
+Local authentication uses an email identifier. For Vercel, Supabase Auth, PostgreSQL and product photos require the separate setup in [VERCEL.md](VERCEL.md). OAuth, MFA, automatic mandi updates, official programme synchronization, payments, SMS, push, AI disease classification, cloud speech, expert case routing and public hosting are not configured. Some require credentials, licensed datasets, provider review or paid arrangements. No billing has been enabled.
 
-Remaining engineering includes multi-store and batch inventory, advanced accounting, continuous offline sync with conflict resolution, large-dataset pagination and a managed identity migration. Review weather limits, portal status, translations, crop guidance, privacy and accessibility with appropriate specialists before public rollout.
+Remaining engineering includes multi-store and batch inventory, advanced accounting, continuous offline sync with conflict resolution, large-dataset pagination and migration of existing SQLite data to managed services. Review weather limits, portal status, translations, crop guidance, privacy and accessibility with appropriate specialists before public rollout.
 
 ## Farmer and operator dashboard release
 

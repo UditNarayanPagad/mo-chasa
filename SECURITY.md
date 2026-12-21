@@ -1,5 +1,13 @@
 # Security boundaries
 
+## Vercel and Supabase
+
+Store the Supabase secret only in trusted server environments. It bypasses RLS. The browser submits same-origin requests with an X-Mo header. HttpOnly Secure cookies carry access and refresh tokens. The server verifies the user with Auth and the database checks session membership before returning private rows. Only service_role may call the gateway. No application table has direct browser permissions. Roles are assigned in the SQL Editor for independently verified accounts. New operator permissions require a fresh sign-in. The recovery flow consumes a one-time code before requesting a password change from Auth. If the second step fails, the code remains consumed.
+
+Do not expose the private schema, give production variables to untrusted preview code or log headers and request bodies. Only public product pictures belong in the mo-products bucket. Signed-in administrators can add them. The app does not upload crop check photos. Confirm email delivery, reviewed access, backups and project security before launch.
+
+## Local and Docker installations
+
 Mo Chasa runs as a single Node service with server-side authorization. SQLite is local to that service. Keep it on a restricted persistent volume outside the web root. The browser never receives database credentials.
 
 ## Identity

@@ -13,7 +13,7 @@ WORKDIR /app
 RUN mkdir -p /var/lib/mo-chasa && chown node:node /var/lib/mo-chasa && chmod 700 /var/lib/mo-chasa
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY package.json server.mjs accounts.mjs commerce.mjs ledger.mjs transfer.mjs forecast.mjs weather-api.mjs ./
+COPY package.json schemas.mjs server.mjs accounts.mjs commerce.mjs ledger.mjs transfer.mjs forecast.mjs weather-api.mjs ./
 RUN chmod -R a+rX /app
 USER node
 EXPOSE 5173

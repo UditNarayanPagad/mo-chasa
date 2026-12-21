@@ -10,3 +10,6 @@ dist/
 *.pem
 playwright-report/
 test-results/
+.vercel/
+supabase/.temp/
+supabase/.branches/

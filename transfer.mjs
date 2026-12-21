@@ -1,3 +1,4 @@
+import { envelope } from "./schemas.mjs";
 import { z } from "zod";
 import { transaction } from "./commerce.mjs";
 
@@ -5,18 +6,6 @@ export function transfers(app, db, schemas, add) {
   db.exec(
     `CREATE TABLE IF NOT EXISTS transfers(owner TEXT,device TEXT,local_id INTEGER,record_id INTEGER,PRIMARY KEY(owner,device,local_id));`,
   );
-  const envelope = z.object({
-    deviceId: z.uuid(),
-    rows: z
-      .array(
-        z.looseObject({
-          kind: z.enum(["farm", "activity", "task", "expense", "assessment"]),
-          id: z.number().int().positive(),
-        }),
-      )
-      .min(1)
-      .max(500),
-  });
   app.post("/api/transfer", async (c) => {
     const user = c.get("user");
     if (!user) return c.body(null, 401);

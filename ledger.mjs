@@ -1,29 +1,4 @@
-import { z } from "zod";
-
-const amount = z.number().int().positive().max(100_000_000_000);
-const id = z.number().int().positive();
-const note = z.string().trim().max(180);
-const entry = z.object({
-  key: z.uuid(),
-  date: z.iso.date(),
-  note: note.default(""),
-});
-const movement = entry.extend({
-  product: id,
-  revision: id,
-  quantity: id.max(1e9),
-});
-const schema = z.discriminatedUnion("type", [
-  movement.extend({ type: z.literal("sale"), paid: z.boolean() }),
-  movement.extend({ type: z.literal("purchase"), paise: amount }),
-  movement.extend({ type: z.literal("damage"), note: note.min(1) }),
-  entry.extend({
-    type: z.literal("overhead"),
-    note: note.min(1),
-    paise: amount,
-  }),
-]);
-
+import { amount, id, bookSchema as schema } from "./schemas.mjs";
 // Money is stored as integer paise. Only the owner may read or write the books.
 // Fulfilment is called inside the existing decision transaction, including for staff.
 export function ledger(

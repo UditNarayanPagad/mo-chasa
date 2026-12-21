@@ -1,5 +1,11 @@
 # Runtime
 
+## Hosted version
+
+Vercel builds the frontend and a single Node function in api/[action].mjs. The Hono routes in cloud/app.mjs share input schemas and the forecast service with the local application. cloud/provider.mjs connects to the Supabase HTTPS APIs on the server. The SQL migration implements PostgreSQL transactions and per-user access checks. No SQLite files are needed. See [VERCEL.md](VERCEL.md).
+
+## Local and Docker version
+
 Node 24 hosts a same-origin Hono API. Vite supplies development assets. Preview and production serve the built dist directory. React handles the three languages, state-driven screens, calculators and accessible forms. Images and place search use local assets.
 
 accounts.mjs handles local authentication, rate limiting and session lifecycle. commerce.mjs controls request transitions, stock movements and concurrency. transfer.mjs imports device records atomically. server.mjs controls database initialization, request validation, authorization, reports and static assets.

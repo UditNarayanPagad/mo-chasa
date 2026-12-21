@@ -1,5 +1,7 @@
 # Local and private preview setup
 
+For Vercel, use [the Supabase project and environment setup](VERCEL.md). The local commands below use a separate SQLite database.
+
 Tested on Linux with Node 24.22.3, npm 11 and Chromium. Use a current patched Node 24 release. The test runner uses /usr/bin/chromium or CHROMIUM_PATH and needs free ports 5192, 5194, 5196, 5197 and 5198. Run from the checkout. No external account, paid service or API key is needed.
 
     npm ci

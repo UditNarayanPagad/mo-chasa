@@ -1,4 +1,12 @@
-# SQLite storage and recovery
+# Databases and recovery
+
+## Vercel and Supabase
+
+Use the [cloud setup](VERCEL.md) for a dedicated project. PostgreSQL stores Auth user UUIDs with application data in mo_private. No preview data is copied. Access is through the service-only public.mo_api function. The migration enables RLS and denies direct access from browser roles. Application functions filter records by owner and assigned operator role. An advisory transaction lock protects shop updates, holds and fulfilment across concurrent requests. Device transfers are idempotent by user, device and local record. Failed writes roll back.
+
+Plan backups of PostgreSQL, operator assignments and Storage objects separately. Check the provider's current retention and test restores to an isolated project. Never run the SQLite backup or promotion commands against a cloud deployment.
+
+## SQLite storage and recovery
 
 The application opens farm.db in DATA_DIR with WAL journaling, a busy timeout and owner and record indexes. See SETUP.md for mode defaults. The bootstrap in server.mjs retains prior accounts. The preview catalogue migration retires matching unchanged sample offers and preserves edited listings. Back up first and inspect migrated products.
 

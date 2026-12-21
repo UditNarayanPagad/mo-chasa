@@ -6,7 +6,24 @@ import { labels } from "./labels";
 
 export type Row = Record<string, number | string>;
 type T = (key: string) => string;
-export function Picture({ index, alt }: { index: number; alt: string }) {
+export function Picture({
+  index,
+  alt,
+}: {
+  index: number | string;
+  alt: string;
+}) {
+  if (typeof index === "string")
+    return (
+      <div className="picture">
+        <img
+          src={index}
+          loading="lazy"
+          alt={alt}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      </div>
+    );
   const sheet = index < 16 ? "crops" : index < 32 ? "fields" : "harvest",
     n = index < 32 ? 4 : 2,
     i = index % 16;
@@ -176,6 +193,14 @@ export function cropFor(text: string) {
   );
 }
 export function photoFor(r: Row) {
+  if (
+    r.kind === "product" &&
+    typeof r.imageUrl === "string" &&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/mo-products\/[a-f0-9-]+\.jpg$/.test(
+      r.imageUrl,
+    )
+  )
+    return r.imageUrl;
   if (typeof r.image === "number") return r.image;
   const n = String(r.name);
   const picture = products.find(([, v]) =>

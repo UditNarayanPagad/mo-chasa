@@ -1,3 +1,4 @@
+import { email, password, form } from "./schemas.mjs";
 import { transaction } from "./commerce.mjs";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -9,17 +10,6 @@ import { z } from "zod";
 const derive = promisify(scrypt);
 const random = () => randomBytes(32).toString("hex");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const email = z.string().trim().toLowerCase().pipe(z.email().max(200));
-const password = z
-  .string()
-  .min(10)
-  .max(128)
-  .refine((v) => v.trim().length >= 10);
-const form = z.object({
-  email,
-  password: z.string().min(1).max(128),
-  register: z.boolean(),
-});
 const lifetime = 86400000;
 
 async function hashPassword(value, salt) {

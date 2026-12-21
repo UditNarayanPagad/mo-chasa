@@ -1,4 +1,8 @@
-# Single-host deployment
+# Deployment options
+
+Follow [VERCEL.md](VERCEL.md) to deploy the Vite frontend and Node function on Vercel with Supabase Auth, PostgreSQL and Storage. Use the instructions below for a persistent SQLite host. Review the public launch requirements for both options.
+
+## Single-host deployment
 
 The current release targets a private, single-shop installation. Public access needs the review below. Cloud preview is temporary and owner-only. A repository push does not start a hosted service.
 
@@ -26,7 +30,7 @@ For other Docker hosts, build the Dockerfile and attach a persistent writable vo
 ## Direct Node install and hosting checks
 
 1. Build with a current Node 24 release, npm and Chromium using the commands in SETUP.md. Keep production data outside the checkout. Back up before updating.
-2. On a persistent Linux host, run as an unprivileged account with a private data directory. A minimal release needs dist, package.json, package-lock.json, server.mjs, accounts.mjs, commerce.mjs, ledger.mjs, transfer.mjs, weather-api.mjs and forecast.mjs. Install dependencies with npm ci --omit=dev. Keep all paths relative to the release working directory.
+2. On a persistent Linux host, run as an unprivileged account with a private data directory. A minimal release needs dist, package.json, package-lock.json, server.mjs, schemas.mjs, accounts.mjs, commerce.mjs, ledger.mjs, transfer.mjs, weather-api.mjs and forecast.mjs. Install dependencies with npm ci --omit=dev. Keep all paths relative to the release working directory.
 3. Serve one process under a supervisor. Export DATA_DIR and PORT as shown below. Use the optional catalogue command in SETUP.md only if the operator wants unpriced enquiry cards.
 
        DATA_DIR=/srv/mo-chasa/data PORT=5190 npm start
@@ -39,4 +43,4 @@ For other Docker hosts, build the Dockerfile and attach a persistent writable vo
 
 Verify shop ownership and staff roles, contact details, pricing, inventory, licensing and sales restrictions. Set retention and privacy policies. Establish verified account ownership, recovery support and MFA for operators. Review proxy limits, monitor abuse, schedule off-host backups and run independent security, accessibility, restore, load and physical-device tests. Validate advice with local agricultural experts, have native speakers review translations and recheck all government links. Follow FREE_SERVICES.md before scaling.
 
-Static Cloudflare Pages alone cannot run the Node and SQLite API. A managed identity or multi-host migration requires a separate project, verified provider terms, schema and data migration, row-level authorization tests and rollout approval. No public host, paid service or provider account is provisioned.
+Static Cloudflare Pages alone cannot run the Node and SQLite API. Moving existing SQLite accounts or business data to a new cloud project requires a separate data migration. No public host, paid service or provider account is provisioned.

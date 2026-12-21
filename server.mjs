@@ -1,3 +1,4 @@
+import { schemas } from "./schemas.mjs";
 import { transfers } from "./transfer.mjs";
 import { accounts } from "./accounts.mjs";
 import { secureHeaders } from "hono/secure-headers";
@@ -213,89 +214,6 @@ app.get("/api/state", (c) => {
     }),
   });
 });
-const str = z.string().trim().min(1).max(500),
-  num = z.number().nonnegative().max(1e9),
-  date = z.iso.date();
-const schemas = {
-  product: {
-    name: str,
-    price: num.multipleOf(0.01),
-    reorder: num.int().optional(),
-    description: str.optional(),
-    stock: num.int(),
-    category: z.enum(["fert", "seed", "machine", "other"]),
-    image: z.number().int().min(0).max(35).optional(),
-    pack: str.optional(),
-    revision: num.int().optional(),
-    reservable: z.literal("on").optional(),
-  },
-  brand: {
-    name: str,
-    phone: z.string().regex(/^\d{10}$/),
-    address: str,
-    hours: str,
-    whatsapp: z.string().regex(/^\d{10}$/),
-    logo: z.string().regex(/^\/[\w-]+\.png$/),
-  },
-  farm: {
-    name: str,
-    crop: str,
-    area: num.positive(),
-    budget: num.positive().optional(),
-    date,
-    location: str,
-    variety: str.optional(),
-    soilType: str.optional(),
-    waterSource: str.optional(),
-    target: date.optional(),
-    notes: str.optional(),
-  },
-  expense: {
-    fieldId: num.int().positive().optional(),
-    name: str,
-    amount: num,
-    date,
-    type: z.enum(["income", "cost"]),
-  },
-  activity: {
-    fieldId: num.int().positive().optional(),
-    quantity: num.optional(),
-    measure: z.enum(["kg", "L", "mm", "bags", "hoursWorked"]).optional(),
-    name: str,
-    date,
-    event: z.enum(["stage", "irrigation", "fert", "soil", "pests", "harvest"]),
-    notes: str,
-  },
-  task: {
-    fieldId: num.int().positive().optional(),
-    name: str,
-    date,
-    status: z.enum(["planned", "done"]).default("planned"),
-  },
-  assessment: {
-    name: str,
-    notes: str,
-    date: date.optional(),
-    fieldId: num.int().positive().optional(),
-  },
-  market: { name: str, price: num, date, source: str, location: str },
-  weather: { name: str, date, source: str, location: str, rain: num.max(100) },
-  booking: { product: num.int(), date, notes: str.optional() },
-  reservation: {
-    product: num.int().positive(),
-    quantity: num.int().positive(),
-    revision: num.int().positive(),
-    notes: str.optional(),
-  },
-  enquiry: { product: num.int(), notes: str },
-  help: { notes: str },
-  ...Object.fromEntries(
-    ["article", "scheme", "alert"].map((k) => [
-      k,
-      { name: str, notes: str, source: str, date },
-    ]),
-  ),
-};
 transfers(app, db, schemas, add);
 app.post("/api/import", async (c) => {
   if (c.get("user")?.role !== "admin") return c.body(null, 403);
