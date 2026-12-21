@@ -10,6 +10,18 @@ If you already installed 202612210001_mo_chasa.sql, run **only** [202612210002_s
 
 To review old test accounts, first confirm the owner's email and UUID under **Authentication → Users**. Remove only the intended test accounts through the Supabase dashboard, one at a time. Keep the verified shopkeeper. Account deletion permanently removes linked private farm data. Resolve any open reservations or rentals first. No migration deletes user accounts, including on repeat deployments.
 
+### Sign-in and registration checks
+
+- In **Authentication → Providers → Email**, enable email sign-up. Set the minimum password length to **6** and allow all character types if you want six digits alone to work. Stricter project settings can still reject a password. Use a long unique password for the shopkeeper.
+- With email confirmation enabled, use a mailbox you control. Check the Site URL and SMTP setup below. For a pending or expired confirmation, use **Resend confirmation email** from the sign-in screen after the prompt. Open the newest link and sign in. Four-digit PINs work only in the browser profile that created them.
+- A preview account exists only in its local database. Check **Authentication → Users** in the Supabase project connected to Vercel. If the shopkeeper is missing, use step 3 below. Never assign administrator rights to an address you do not control.
+
+### Reset an existing shopkeeper password
+
+1. Verify the exact confirmed shopkeeper email and UUID in **Authentication → Users**. In **SQL Editor** run [shop-recovery.sql](supabase/maintenance/shop-recovery.sql) manually as the project owner. This replaces the sole administrator's previous recovery code. No rows means there is no single confirmed administrator to reset. Check step 3. The script grants no permissions.
+2. Keep the result private. On your website, choose **Sign in → Reset password**. Enter the returned email, the one-time code and a new unique password. Use the code immediately, as it stays valid until used, replaced or invalidated by an account change. If Auth rejects a password after the code was consumed, run the query again.
+3. Sign in at **/admin** with the new password. Generate and store a fresh recovery code under **Account security**. Keep the SQL helper out of automated deployment and migrations.
+
 ## 1. Prepare Supabase
 
 1. Open [Supabase](https://supabase.com/dashboard) and create a **new, dedicated project**. Choose a nearby available region and save the database password in a password manager.
@@ -45,7 +57,7 @@ Mark the secret as sensitive. Never prefix these names with VITE_, commit the va
 
 ## 3. Create the shopkeeper
 
-Register through **Account → Create account** on the deployed site. Use an email you own, a unique password of 10–128 characters and the link in your confirmation email. If your email sender is unavailable, the project owner can create their own independently verified account under **Authentication → Users → Add user → Create new user** with Auto Confirm. Never auto-confirm an unverified customer. Check the exact email and UUID in Authentication → Users before granting access.
+Register through **Account → Create account** on the deployed site. Use an email you own, a unique password of 6–128 characters and the link in your confirmation email. If your email sender is unavailable, the project owner can create their own independently verified account under **Authentication → Users → Add user → Create new user** with Auto Confirm. Never auto-confirm an unverified customer. Check the exact email and UUID in Authentication → Users before granting access.
 
 In the Supabase SQL Editor replace the example email with that confirmed address and run this once.
 

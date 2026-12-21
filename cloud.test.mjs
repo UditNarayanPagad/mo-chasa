@@ -104,6 +104,7 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
     images = new Set();
   const reply = (o, status = 200) => Response.json(o, { status });
   let serviceError;
+  const resent = [];
   async function request(url, opt) {
     try {
       const path = url.slice(env.SUPABASE_URL.length);
@@ -144,6 +145,11 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
         return reply({});
       }
       assert.equal(key, env.SUPABASE_PUBLISHABLE_KEY);
+      if (path === "/auth/v1/resend") {
+        assert.equal(body.type, "signup");
+        resent.push(body.email);
+        return new Response("", { status: 200 });
+      }
       if (path === "/auth/v1/signup") {
         await rows(
           "insert into auth.users values($1,$2,null,$3)",
@@ -208,7 +214,7 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
             await rows("delete from auth.sessions where id=$1", s.sid);
           }
         }
-        return new Response(null, { status: 204 });
+        return new Response("", { status: 200 });
       }
       assert.fail(path);
     } catch (e) {
@@ -557,6 +563,32 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
       const click = (name) =>
         page.getByRole("button", { name, exact: true }).first().click();
       const fill = (k, v) => page.fill("[name=" + k + "]", v);
+      const signup = await browser.newPage({ serviceWorkers: "block" });
+      signup.setDefaultTimeout(6000);
+      await signup.route("**/api/weather?*", (r) => r.fulfill({ status: 503 }));
+      await signup.goto(origin);
+      const press = (name) =>
+        signup.getByRole("button", { name, exact: true }).first().click();
+      await press("English");
+      await press("Account");
+      await press("Create account");
+      const email = "new@example.org";
+      await signup.fill("[name=email]", email);
+      await signup.fill("[name=password]", "082156");
+      await press("Create account");
+      await press("Resend confirmation email");
+      await signup
+        .getByText(/check your inbox and spam folder for the new link/i)
+        .waitFor();
+      assert.deepEqual(resent, [email]);
+      await rows(
+        "update auth.users set email_confirmed_at=now() where email=$1",
+        email,
+      );
+      await signup.fill("[name=password]", "082156");
+      await press("Sign in");
+      await signup.getByText(email, { exact: true }).waitFor();
+      await signup.close();
       await page.goto(origin + "/admin#access_token=throwaway&type=signup");
       await click("English");
       assert.ok(!page.url().includes("access_token"));
@@ -650,10 +682,16 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
         action: "code",
         password: pw,
       });
-      const newPw = pw + "test";
+      const newPw = "047981";
       const input = { code, email: customer, password: newPw };
       await guest("recover", input);
       await guest("recover", input, 401);
+      // GoTrue can still recognize this JWT after the database session was revoked.
+      assert.equal((await farmer()).user, null);
+      assert.ok(
+        !farmer.jar.get("__Host-mo-access") &&
+          !farmer.jar.get("__Host-mo-refresh"),
+      );
       await farmer("api", {}, 404);
       await farmer("logout", {});
       await farmer("auth", { ...login(customer), password: newPw });
@@ -686,4 +724,66 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
       assert.equal((await admin()).user, null);
     },
   );
+
+  await t.test(
+    "Shop recovery targets only the confirmed admin and accepts a six-digit replacement once",
+    async () => {
+      const sql = readFileSync(
+        "supabase/maintenance/shop-recovery.sql",
+        "utf8",
+      );
+      const [first] = await rows(sql);
+      const [{ email, one_time_recovery_code: code }] = await rows(sql);
+      assert.equal(email, "owner@example.org");
+      const replacement = "082631";
+      const reset = { email, code, password: replacement };
+      await guest(
+        "recover",
+        { ...reset, code: first.one_time_recovery_code },
+        401,
+      );
+      await guest("recover", { ...reset, password: "12345" }, 400);
+      await guest("recover", reset);
+      await guest("recover", reset, 401);
+      await admin("auth", login(email), 401);
+      await admin("auth", { ...login(email), password: replacement });
+      assert.equal((await admin()).user.role, "admin");
+      await admin("security", {
+        action: "change",
+        password: replacement,
+        replacement: "123456",
+      });
+      await admin("auth", { ...login(email), password: "123456" });
+      assert.equal((await admin()).user.role, "admin");
+    },
+  );
+});
+
+test("Cloud Auth explains provider restrictions without disclosing upstream error details", async () => {
+  for (const [code, status, reason] of [
+    ["weak_password", 422, "passwordRejected"],
+    ["signup_disabled", 403, "authDisabled"],
+    ["email_address_not_authorized", 422, "mailUnavailable"],
+    ["over_email_send_rate_limit", 429, "mailLimit"],
+  ]) {
+    const app = cloudApp(env, async (url) =>
+      url.endsWith("/mo_api")
+        ? Response.json({ status: 200, value: true })
+        : Response.json(
+            { error_code: code, msg: "private diagnostic" },
+            { status },
+          ),
+    );
+    const res = await app.request("/api/auth", {
+      method: "POST",
+      headers: { "x-mo": "1", "content-type": "application/json" },
+      body: JSON.stringify({
+        email: "test@example.org",
+        password: "036521",
+        register: true,
+      }),
+    });
+    assert.equal(res.status, status);
+    assert.deepEqual(await res.json(), { reason });
+  }
 });

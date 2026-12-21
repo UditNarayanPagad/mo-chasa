@@ -2,7 +2,7 @@
 
 ## Four-digit farmer PIN
 
-The browser accepts four decimal digits for a farmer PIN. A non-exportable, randomly generated Web Crypto key stored in IndexedDB binds the login to the browser profile and site origin. The browser sends a derived credential scoped to the email. The raw PIN is never sent to Supabase or saved. The existing long password option remains portable and the server rejects raw four-digit registrations. The shopkeeper should always use a strong password.
+The browser accepts four decimal digits for a farmer PIN. A non-exportable, randomly generated Web Crypto key stored in IndexedDB binds the login to the browser profile and site origin. The browser sends a derived credential scoped to the email. The raw PIN is never sent to Supabase or saved. Portable passwords can contain 6–128 characters, including six digits. A six-digit password is easier to guess than a long unique password. The server rejects raw four-digit registrations. The shopkeeper should always use a strong password.
 
 A PIN is unsuitable for shared devices. A person with access to the same browser can attempt guesses and local guest data is visible to users of that browser. Existing rate limits apply. Clearing site data, changing the domain or losing the browser key requires a saved recovery code or independently verified assistance. Save the code under Account security and store it separately. Email confirmation is required on Supabase when enabled. Guest farm records need no email.
 
@@ -18,7 +18,7 @@ Mo Chasa runs as a single Node service with server-side authorization. SQLite is
 
 ## Identity
 
-- Passwords require 10–128 characters on registration and reset. New hashes use scrypt with a unique salt, N 65536, r 8 and p 2. Older hashes are accepted for compatibility. Changing the password moves the account to current parameters.
+- Passwords require 6–128 characters on registration and reset. New hashes use scrypt with a unique salt, N 65536, r 8 and p 2. Older hashes are accepted for compatibility. Changing the password moves the account to current parameters.
 - Sessions have a 24-hour lifetime. Only token digests are persisted. Production uses Secure, HttpOnly, SameSite=Lax cookies. Serve the frontend and API on the same HTTPS origin. Write requests require JSON and X-Mo. Cross-site browser writes are rejected. There are request size limits, bounded simultaneous password processing, account limits, process-local IP and user limits and a content security policy.
 - Private preview alone offers a 45-second single-use exchange if its gateway prevents cookie persistence. This rotates the session token. The replacement is held in tab storage or memory and can be read by JavaScript on that origin. Never expose preview as the public service. When browser storage is entirely unavailable, a reload needs another sign-in.
 - Generate a recovery code after authenticating with your password. Only its digest is stored. A new code replaces the previous one. Recovery and password changes revoke all sessions. A user with neither the password nor a saved code cannot self-reset. There is no automatic email recovery.

@@ -9,7 +9,7 @@ export const labels: Record<string, string> = {
   register: "Create account|ଖାତା ଖୋଲନ୍ତୁ|खाता बनाएं",
   logout: "Sign out|ବାହାରନ୍ତୁ|लॉग आउट",
   email: "Email|ଇମେଲ|ईमेल",
-  password: "Password (10+ characters)|ପାସୱାର୍ଡ (୧୦+ ଅକ୍ଷର)|पासवर्ड (१०+ अक्षर)",
+  password: "Password (6+ characters)|ପାସୱାର୍ଡ (୬+ ଅକ୍ଷର)|पासवर्ड (६+ अक्षर)",
   hello: "Welcome|ସ୍ୱାଗତ|स्वागत है",
   morning: "Good morning|ସୁପ୍ରଭାତ|सुप्रभात",
   evening: "Good evening|ଶୁଭ ସନ୍ଧ୍ୟା|शुभ संध्या",

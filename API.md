@@ -9,6 +9,7 @@ The cloud API uses Supabase Auth. A registration that needs email confirmation r
 ## Authentication
 
 - POST /api/auth takes email, password and a boolean register. Verify the matching account via GET /api/state before treating authentication as complete. Browser preview can exchange its temporary ticket once via POST /api/tab. Production does not expose this route.
+- POST /api/resend is available on Supabase deployments. It accepts an email and requests a fresh sign-up confirmation under the same rate limits as login. Success does not confirm that an account exists. Auth responses can include a safe reason such as mailLimit, mailUnavailable, authDisabled or passwordRejected.
 - POST /api/logout revokes the current session.
 - POST /api/security requires the current password and action code, revoke, change or delete. Change requires replacement. Delete requires confirmEmail. See SECURITY.md.
 - POST /api/recover requires email, one-time code and a new password. Sign in again afterward.

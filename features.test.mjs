@@ -122,6 +122,40 @@ test("Demo preview", async (t) => {
     return { p, click, more, fill, check };
   }
   await t.test(
+    "Six-digit passwords work across browsers, five digits fail before submission",
+    async () => {
+      const { p, click, fill } = await setup();
+      const account = { email: "six@example.org", password: "018463" };
+      let calls = 0;
+      p.on("request", (req) => {
+        if (req.url().endsWith("/api/auth")) calls++;
+      });
+      await click("Account");
+      await click("Create account");
+      await fill({ ...account, password: "01846" });
+      await click("Create account");
+      await p
+        .locator('.auth [role="alert"]')
+        .filter({ hasText: "6–128" })
+        .waitFor();
+      assert.equal(calls, 0);
+      await fill(account);
+      await click("Create account");
+      await p.getByText(account.email, { exact: true }).waitFor();
+      await click("Sign out");
+      await p.locator(".hero").waitFor();
+      await p.close();
+      const other = await setup();
+      await other.click("Sign in");
+      await other.fill(account);
+      await other.click("Sign in");
+      await other.p.locator(".auth").waitFor({ state: "hidden" });
+      await other.click("Account");
+      await other.p.getByText(account.email, { exact: true }).waitFor();
+      await other.p.close();
+    },
+  );
+  await t.test(
     "Four digit PIN stays bound to the registering browser",
     async () => {
       const { p, click, fill } = await setup();

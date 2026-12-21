@@ -150,9 +150,9 @@ export const envelope = z.object({
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(200));
 export const password = z
   .string()
-  .min(10)
+  .min(6)
   .max(128)
-  .refine((v) => v.trim().length >= 10);
+  .refine((v) => v.trim().length >= 6);
 export const form = z.object({
   email,
   password: z.string().min(1).max(128),

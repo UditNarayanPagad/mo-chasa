@@ -38,6 +38,14 @@ function cookies(c, tokens) {
   });
 }
 
+// Only these messages may cross the API boundary. Never forward Auth response bodies.
+export class AuthProblem extends HTTPException {
+  constructor(status, reason) {
+    super(status);
+    this.reason = reason;
+  }
+}
+
 // Only this server adapter sees project keys and Auth tokens. Never log error bodies.
 export function provider({ url, publishable, secret }, request) {
   const call = async (
@@ -56,25 +64,43 @@ export function provider({ url, publishable, secret }, request) {
       redirect: "error",
     });
     if (!response.ok) {
+      if (path.startsWith("/auth/")) {
+        const err = await response.json().catch(() => null);
+        switch (err?.error_code ?? err?.code) {
+          case "email_not_confirmed":
+            throw new HTTPException(412);
+          case "user_already_exists":
+          case "email_exists":
+            throw new HTTPException(409);
+          case "weak_password":
+          case "same_password":
+            throw new AuthProblem(422, "passwordRejected");
+          case "signup_disabled":
+          case "email_provider_disabled":
+            throw new AuthProblem(403, "authDisabled");
+          case "email_address_not_authorized":
+            throw new AuthProblem(422, "mailUnavailable");
+          case "over_email_send_rate_limit":
+            throw new AuthProblem(429, "mailLimit");
+        }
+        if (response.status === 401 && err?.message === "Invalid API key")
+          throw new HTTPException(503);
+      }
       if (response.status === 429) throw new HTTPException(429);
       if (
         response.status >= 500 ||
         (response.status === 404 && !path.startsWith("/auth/"))
       )
         throw new HTTPException(503);
-      const err = await response.json().catch(() => ({}));
-      if (err.error_code === "email_not_confirmed")
-        throw new HTTPException(412);
-      if (err.error_code === "user_already_exists")
-        throw new HTTPException(409);
-      if (
-        err.error_code === "weak_password" ||
-        err.error_code === "same_password"
-      )
-        throw new HTTPException(400);
       throw new HTTPException(invalid);
     }
-    return response.status === 204 ? null : response.json();
+    if (
+      response.status === 204 ||
+      path.startsWith("/auth/v1/logout") ||
+      path === "/auth/v1/resend"
+    )
+      return null;
+    return response.json();
   };
   const auth = (path, opts) => call("/auth/v1/" + path, opts);
   async function rpc(op, identity = null, payload = {}) {
@@ -135,6 +161,17 @@ export function provider({ url, publishable, secret }, request) {
       throw new HTTPException(401);
     return { uid: user.id, sid: claims.session_id, email: user.email, access };
   }
+  async function state(c) {
+    const user = await identify(c);
+    try {
+      return await rpc("state", user);
+    } catch (e) {
+      // A signed access token can outlive its revoked database session.
+      if (!user || e.status !== 401) throw e;
+      clear(c);
+      return rpc("state");
+    }
+  }
   async function rate(c, addr) {
     const client =
       c.req.header("x-vercel-forwarded-for")?.split(",")[0].trim() || "local";
@@ -160,6 +197,12 @@ export function provider({ url, publishable, secret }, request) {
     if (!result.user?.email_confirmed_at) throw new HTTPException(412);
     cookies(c, result);
     return c.json({ email: result.user.email });
+  }
+  async function resend(c, input) {
+    const addr = email.parse(input.email);
+    await rate(c, addr);
+    await auth("resend", { body: { type: "signup", email: addr } });
+    return c.json(true);
   }
   async function logout(c, user) {
     if (user) await auth("logout?scope=local", { token: user.access });
@@ -249,5 +292,16 @@ export function provider({ url, publishable, secret }, request) {
     });
     return { photo: id };
   }
-  return { rpc, identify, rate, login, logout, security, recover, upload };
+  return {
+    rpc,
+    identify,
+    state,
+    rate,
+    login,
+    resend,
+    logout,
+    security,
+    recover,
+    upload,
+  };
 }

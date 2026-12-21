@@ -19,7 +19,10 @@ export function tabSession() {
   return !!tab;
 }
 export class ApiError extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public reason?: string,
+  ) {
     super(String(status));
   }
 }
@@ -38,7 +41,10 @@ export async function api(path: string, data?: object) {
     credentials: "same-origin",
     signal: AbortSignal.timeout(18000),
   });
-  if (!res.ok) throw new ApiError(res.status);
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null);
+    throw new ApiError(res.status, detail?.reason);
+  }
   if (!res.headers.get("content-type")?.includes("application/json"))
     throw new ApiError(502);
   const result = await res.json();
@@ -68,6 +74,16 @@ export async function signIn(body: object) {
 export function problem(e: unknown, path: string) {
   if (e instanceof PinError) return e.message;
   if (!(e instanceof ApiError)) return "networkError";
+  if (
+    e.reason &&
+    [
+      "mailLimit",
+      "mailUnavailable",
+      "authDisabled",
+      "passwordRejected",
+    ].includes(e.reason)
+  )
+    return e.reason;
   if (e.status === 412) return "confirmAccount";
   if (e.status === 503) return "serviceDown";
   if (e.status === 415) return "photoLimit";
@@ -157,7 +173,7 @@ export function AuthForm({
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
         const raw = String(values.password);
-        if (mode !== "login" && raw.trim().length < 10 && !isPin(raw))
+        if (mode !== "login" && raw.trim().length < 6 && !isPin(raw))
           return warn("credentialRules");
         prepare(true);
         try {
@@ -215,7 +231,31 @@ export function AuthForm({
       <Password key={mode} t={t} fresh={mode !== "login"} />
       <small>{t("credentialRules")}</small>
       {mode !== "login" && <p className="pinNote">{t("pinNote")}</p>}
-      {(invalid || error) && <p role="alert">{t(invalid || error)}</p>}
+      {(invalid || error) && (
+        <p role={error === "confirmationSent" ? "status" : "alert"}>
+          {t(invalid || error)}
+        </p>
+      )}
+      {mode === "login" &&
+        [
+          "confirmAccount",
+          "confirmationFailed",
+          "confirmationSent",
+          "mailLimit",
+        ].includes(error) && (
+          <button
+            type="button"
+            disabled={busy || preparing}
+            onClick={(e) => {
+              const input = e.currentTarget.form?.elements.namedItem(
+                "email",
+              ) as HTMLInputElement;
+              if (input.reportValidity()) submit("resend", { email });
+            }}
+          >
+            {t("resendConfirmation")}
+          </button>
+        )}
       <button
         className="solid"
         onClick={() => warn("")}
@@ -293,7 +333,7 @@ export function Security({
             body.password = await credential(email, String(body.password));
             if (action === "change") {
               const next = String(body.replacement);
-              if (next.trim().length < 10 && (!isPin(next) || !deletable))
+              if (next.trim().length < 6 && (!isPin(next) || !deletable))
                 return set(deletable ? "credentialRules" : "strongPass");
               body.replacement = await credential(email, next, true);
             }
@@ -373,6 +413,18 @@ export function Security({
 Object.assign(labels, {
   serviceDown:
     "Server unavailable. Check the Supabase setup or try again later.|ସର୍ଭର ଉପଲବ୍ଧ ନାହିଁ। ପରେ ଚେଷ୍ଟା କରନ୍ତୁ।|सर्वर उपलब्ध नहीं है। बाद में प्रयास करें।",
+  resendConfirmation:
+    "Resend confirmation email|ପୁଣି ନିଶ୍ଚିତକରଣ ଇମେଲ ପଠାନ୍ତୁ|पुष्टि ईमेल फिर भेजें",
+  confirmationSent:
+    "If confirmation is pending, check your inbox and spam folder for the new link.|ନିଶ୍ଚିତକରଣ ବାକି ଥିଲେ ନୂଆ ଲିଙ୍କ ପାଇଁ ଇନବକ୍ସ ଓ ସ୍ପାମ ଦେଖନ୍ତୁ।|यदि पुष्टि बाकी है तो नए लिंक के लिए इनबॉक्स और स्पैम देखें।",
+  mailLimit:
+    "Email limit reached. Check your inbox and spam folder or try again later.|ଇମେଲ ସୀମା ଶେଷ। ଇନବକ୍ସ ଓ ସ୍ପାମ ଦେଖନ୍ତୁ ବା ପରେ ଚେଷ୍ଟା କରନ୍ତୁ।|ईमेल की सीमा पूरी हुई। इनबॉक्स और स्पैम देखें या बाद में कोशिश करें।",
+  mailUnavailable:
+    "The shop cannot send confirmation emails to this address yet. Contact the shopkeeper.|ଏହି ଠିକଣାକୁ ଇମେଲ ପଠାଇ ହେଉନାହିଁ। ଦୋକାନୀଙ୍କୁ ଜଣାନ୍ତୁ।|इस पते पर पुष्टि ईमेल नहीं भेज सकते। दुकानदार से संपर्क करें।",
+  authDisabled:
+    "The shop has disabled this sign-in or registration option. Contact the shopkeeper.|ଏହି ଲଗ୍ ଇନ୍ ବା ପଞ୍ଜୀକରଣ ବିକଳ୍ପ ବନ୍ଦ ଅଛି। ଦୋକାନୀଙ୍କୁ ଜଣାନ୍ତୁ।|यह लॉग इन या पंजीकरण विकल्प बंद है। दुकानदार से संपर्क करें।",
+  passwordRejected:
+    "The server requires a different password. Try a longer, unique password with letters and numbers.|ସର୍ଭର ଅନ୍ୟ ପାସୱାର୍ଡ ଚାହୁଁଛି। ଅକ୍ଷର ଓ ଅଙ୍କ ସହ ଏକ ଲମ୍ବା ନୂଆ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|सर्वर को अलग पासवर्ड चाहिए। अक्षरों और अंकों वाला लंबा नया पासवर्ड दें।",
   confirmAccount:
     "Check your email for a confirmation link, then sign in. If already confirmed, sign in now.|ଇମେଲ ଲିଙ୍କରେ ନିଶ୍ଚିତ କରି ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|ईमेल लिंक से पुष्टि करें और फिर लॉग इन करें।",
   confirmed:
@@ -395,7 +447,7 @@ Object.assign(labels, {
   hide: "Hide|ଲୁଚାନ୍ତୁ|छिपाएँ",
   working: "Please wait…|ଅପେକ୍ଷା କରନ୍ତୁ…|प्रतीक्षा करें…",
   credentialRules:
-    "Use a 4-digit PIN on this browser or a 10–128 character password on any device.|ଏହି ବ୍ରାଉଜରରେ ୪ ଅଙ୍କର ପିନ୍ ବା ସବୁ ଡିଭାଇସ ପାଇଁ ୧୦–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ।|इस ब्राउज़र पर 4 अंकों का पिन या सभी डिवाइस के लिए 10–128 अक्षर का पासवर्ड रखें।",
+    "Use a 4-digit PIN on this browser or a 6–128 character password on any device.|ଏହି ବ୍ରାଉଜରରେ ୪ ଅଙ୍କର ପିନ୍ ବା ସବୁ ଡିଭାଇସ ପାଇଁ ୬–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ।|इस ब्राउज़र पर 4 अंकों का पिन या सभी डिवाइस के लिए 6–128 अक्षर का पासवर्ड रखें।",
   pinNote:
     "Use your own email. A PIN works only in this browser. Save a recovery code under Account security before clearing data or changing phones.|ନିଜ ଇମେଲ୍ ଦିଅନ୍ତୁ। ପିନ୍ କେବଳ ଏହି ବ୍ରାଉଜରରେ ଚାଲିବ। ଫୋନ ବଦଳାଇବା ବା ତଥ୍ୟ ହଟାଇବା ପୂର୍ବରୁ ଖାତା ସୁରକ୍ଷାରୁ କୋଡ୍ ରଖନ୍ତୁ।|अपना ईमेल दें। पिन इसी ब्राउज़र में चलेगा। फ़ोन बदलने या डेटा मिटाने से पहले खाता सुरक्षा से रिकवरी कोड सहेजें।",
   pinMissing:
@@ -403,7 +455,7 @@ Object.assign(labels, {
   pinUnavailable:
     "PIN needs secure browser storage. Allow site data or use a longer password.|ପିନ୍ ପାଇଁ ବ୍ରାଉଜରରେ ତଥ୍ୟ ରଖିବାକୁ ଦିଅନ୍ତୁ ବା ଲମ୍ବା ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|पिन के लिए ब्राउज़र में डेटा रखने दें या लंबा पासवर्ड चुनें।",
   strongPass:
-    "Use a valid email and a password of 10–128 characters.|ସଠିକ ଇମେଲ ଓ ୧୦–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|सही ईमेल और 10–128 अक्षर का पासवर्ड दें।",
+    "Use a valid email and a password of 6–128 characters.|ସଠିକ ଇମେଲ ଓ ୬–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|सही ईमेल और 6–128 अक्षर का पासवर्ड दें।",
   duplicate:
     "That email is registered. Sign in or use a saved recovery code.|ଇମେଲ ପଞ୍ଜୀକୃତ। ଲଗ୍ ଇନ୍ କରନ୍ତୁ କିମ୍ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ଦିଅନ୍ତୁ।|ईमेल पंजीकृत है। लॉग इन करें या रिकवरी कोड दें।",
   badLogin:

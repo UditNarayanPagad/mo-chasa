@@ -1,6 +1,6 @@
 # Release checks
 
-npm run prepare-deploy passed on Node 24.22.3 with Prettier, TypeScript, Vite and the Node test runner. The runner reported 36 passed results including five parent tests, zero failed and zero skipped. npm audit reported zero known vulnerabilities. The browser suites use local Chromium and temporary databases.
+npm run prepare-deploy passed on Node 24.22.3 with Prettier, TypeScript, Vite and the Node test runner. The runner reported 39 passed results including five parent tests, zero failed and zero skipped. The browser suites use local Chromium and temporary databases.
 
 - Production tests cover private records, authorization, booking capacity, a pickup approval through the UI, stock history, field ownership, multilingual navigation, ten viewport widths, local photo preview, guided symptoms, offline calculators, device persistence and account transfer. All 17 calculators have example inputs. The mandi adapter tests dates, units, attribution and metadata exclusion.
 - Preview tests strip cookies in both directions and repeat sign-in with browser storage denied. A pending rental continues after registration. With tab storage, reload retains the session. Other checks include login errors, one-time recovery, password changes, session invalidation, deletion, transfer retries and rollback, staff permissions, unpriced items, replies, two simultaneous approvals for one unit, stale edits, expiry, cancellation, fulfilment and online backup integrity.
@@ -20,6 +20,12 @@ Live MET Norway queries from the server returned HTTP 200 and seven forecast day
 The Chromium production test disables networking after service worker installation. It saves an entry with crop, variety, growth stage, material, conditions and labour, runs a guided check with a local photo and saves the result. It verifies both records after a reload, searches for Balianta by an Odia PIN code offline, checks the Google link after reconnecting and transfers device records into an account. Separate tests cover registration with a four-digit PIN, wrong PIN handling, same-browser login, missing device key, new product categories, guidance and comparison.
 
 The second Supabase migration is applied twice in the isolated PostgreSQL suite. Tests check the 24-item catalogue, single owner constraint, stock-linked sprayer and spare part sales and rejection of rental requests for those items. The SQLite preview catalogue upgrade also produced 24 listings after running twice.
+
+## Sign-in and recovery
+
+Chromium blocked a five-digit registration before submission and signed in with a six-digit password from a second browser profile. The four-digit PIN remained browser-specific. The preview shopkeeper login was also verified on a mobile viewport through dashboard reload and logout.
+
+The cloud suite passed again after adding revoked-session cleanup. It exercised confirmation resend with simulated mail delivery, six-digit password changes, the project-owner recovery SQL, single-use codes, expired sessions and error messages for provider restrictions. No live customer account or hosted email provider was used in these tests.
 
 ## Vercel and Supabase
 

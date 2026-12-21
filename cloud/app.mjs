@@ -3,13 +3,15 @@ import { HTTPException } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 import { ZodError } from "zod";
 import { weather } from "../weather-api.mjs";
-import { provider, settings } from "./provider.mjs";
+import { AuthProblem, provider, settings } from "./provider.mjs";
 import { validate } from "./validate.mjs";
 
 export function cloudApp(env, request = fetch) {
   const config = settings(env);
   const app = new Hono();
   app.onError((err, c) => {
+    if (err instanceof AuthProblem)
+      return c.json({ reason: err.reason }, err.status);
     const status =
       err instanceof ZodError
         ? 400
@@ -58,8 +60,7 @@ export function cloudApp(env, request = fetch) {
   });
   app.use("/api/*", bodyLimit({ maxSize: 65536 }));
   app.get("/api/state", async (c) => {
-    const user = await service.identify(c);
-    const state = await service.rpc("state", user);
+    const state = await service.state(c);
     for (const r of state.rows)
       if (r.kind === "product" && r.photo)
         r.imageUrl =
@@ -90,6 +91,7 @@ export function cloudApp(env, request = fetch) {
       return c.body(null, 400);
     const op = c.req.param("action");
     if (op === "auth") return service.login(c, body);
+    if (op === "resend") return service.resend(c, body);
     if (op === "recover") return service.recover(c, body);
     const user = await service.identify(c);
     if (op === "logout") return service.logout(c, user);

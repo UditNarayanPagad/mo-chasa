@@ -410,6 +410,10 @@ function App() {
       if (path === "transfer") M(response.added ? "copied" : "alreadyCopied");
       if (path === "decision") M("updated");
 
+      if (path === "resend") {
+        M("confirmationSent");
+        return;
+      }
       if (path === "recover") {
         version.current++;
         D({ rows: [] });
