@@ -64,7 +64,7 @@ test("Private preview with real account and stock workflows", async (t) => {
   await t.test("Unpriced catalogue and private enquiry replies", async () => {
     const state = await a();
     assert.equal(state.demo, false);
-    assert.equal(state.rows.length, 12);
+    assert.equal(state.rows.length, 24);
     assert(
       state.rows.every(
         (p) =>

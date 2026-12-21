@@ -8,17 +8,23 @@ Mo Chasa is a multilingual farm record book and shop for Odisha. For hosting, fo
 
 Use the private HTTPS preview on port 5173 or localhost on the same computer. Development with hot reload uses npm run dev and a different database.
 
+## Updating a hosted shop
+
+Install [the second migration](supabase/migrations/202612210002_supplies.sql) after the initial schema. See [hosted setup](VERCEL.md) for details. New products start as enquiries. Set a real price and stock in Inventory and enable reservations to offer pickup. Equipment for sale and spare parts are separate from rentals. Compare shows up to three items from this catalogue.
+
 ## For farmers
 
 - Choose Odia, Hindi or English. Open Account and select Create account, or use Sign in for an existing registration on this server. Generate a one-time recovery code under Account security and keep it somewhere private. Password recovery requires that code.
 - Choose My farm to record plots and sowing dates. Link tasks, income, costs, irrigation and harvests to a field. Record harvests in kg to see yield per acre. Use this device only stores farm data in the current browser. Account offers an explicit copy into a registered account.
-- Weather starts with Bhubaneswar. Search for another town or grant permission for a rounded location. Check dates and source before fieldwork.
+- A four-digit PIN works in the same browser on a personal device. Use a long password across devices. For hosted accounts, use a reachable email and confirm it. Before clearing browser data or changing phones save a recovery code outside the browser.
+- Weather starts with Bhubaneswar. Find Odisha postal localities by village name, district or PIN code. Check the district in the result. A PIN-area estimate uses the postal region when a location has no reliable coordinates. Search for another town or grant permission for a rounded location. Check dates and source before fieldwork.
 - Browse fertilizers, seeds, supplies and rentals. Save favourites locally, compare up to three items, ask for availability or request a rental date. Only items the operator enables can be reserved for pickup. Check Requests for answers and status. No money is collected.
+- Open the app once online and let it finish installing its offline files. Use Scan crop offline for guidance based on your answers. The photo is a private preview. Save checks on this device, then use Account to copy local records when connected. Open Field diary to select a plot, review its season and record inputs, soil conditions, work and harvest. Google links appear online and send the search only when opened.
 - Find the field diary, schemes, local prices, bookmarks and crop library under More. Crop checks are symptom prompts. Photos stay on device. Read aloud switches to Stop reading during playback.
 
 ## For the operator
 
-Follow [account provisioning](SETUP.md) before collecting requests. In Account → Manage shop, publish real inventory, shop contact details, reports, notices, schemes and articles. Use Requests to reply, approve, decline, cancel or record fulfilment. Check [data sources](FREE_SERVICES.md) and the [API and import format](API.md) before publishing. The 12 illustrated starter entries have no price or stock claim. All images are illustrative.
+Follow [account provisioning](SETUP.md) before collecting requests. In Account → Manage shop, publish real inventory, shop contact details, reports, notices, schemes and articles. Use Requests to reply, approve, decline, cancel or record fulfilment. Check [data sources](FREE_SERVICES.md) and the [API and import format](API.md) before publishing. The 24 illustrated starter entries have no price or stock claim. All images are illustrative.
 
 ## New dashboard workflows
 

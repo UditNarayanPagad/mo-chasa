@@ -4,10 +4,16 @@ Use this guide for a new hosted shop. The web frontend and Node 24 API deploy to
 
 Check [Vercel plan eligibility](https://vercel.com/docs/plans/hobby) before deploying. Hobby is for personal, non-commercial use. A business shop should use a plan that allows commercial use. Check [Supabase quotas](https://supabase.com/pricing) and backup requirements. This repository does not purchase any services.
 
+## Existing Supabase project
+
+If you already installed 202612210001_mo_chasa.sql, run **only** [202612210002_supplies.sql](supabase/migrations/202612210002_supplies.sql) in SQL Editor. It adds missing sprayers, parts and fertilizer listings, preserves existing stock and limits the shop to one administrator. It never deletes users. If more than one administrator already exists, review the roles before proceeding. Use a trusted administrator account with a long password. Redeploy the latest main branch on Vercel if automatic deployments are off.
+
+To review old test accounts, first confirm the owner's email and UUID under **Authentication → Users**. Remove only the intended test accounts through the Supabase dashboard, one at a time. Keep the verified shopkeeper. Account deletion permanently removes linked private farm data. Resolve any open reservations or rentals first. No migration deletes user accounts, including on repeat deployments.
+
 ## 1. Prepare Supabase
 
 1. Open [Supabase](https://supabase.com/dashboard) and create a **new, dedicated project**. Choose a nearby available region and save the database password in a password manager.
-2. Leave the Data API enabled with the public schema exposed. Keep **mo_private** out of the exposed schemas. In **SQL Editor → New query**, paste the entire [migration](supabase/migrations/202612210001_mo_chasa.sql) from GitHub using the copy raw file button. Run once as the project owner. The SQL creates eight protected tables, Auth triggers, a restricted API function, the public mo-products image bucket and 12 enquiry listings. No sales, stock quantities, prices or accounts are seeded.
+2. Leave the Data API enabled with the public schema exposed. Keep **mo_private** out of the exposed schemas. In **SQL Editor → New query**, paste the entire [migration](supabase/migrations/202612210001_mo_chasa.sql) from GitHub using the copy raw file button. Run once as the project owner. The SQL creates eight protected tables, Auth triggers, a restricted API function, the public mo-products image bucket and 12 enquiry listings. Then run the [supplies migration](supabase/migrations/202612210002_supplies.sql) in a new query for another 12 items and the single administrator limit. No sales, stock quantities, prices or accounts are seeded.
 3. To check the installation, run the following in a separate query. Expect a status of 200 and a value containing "ok".
 
        select public.mo_api('health', null, null, '{}'::jsonb);

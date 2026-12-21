@@ -1,3 +1,5 @@
+import { Google } from "./search";
+import { guide } from "./supplies.mjs";
 import { readList, setPref } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import { Square, Volume2, ArrowRight, Heart } from "lucide-react";
@@ -79,6 +81,7 @@ export function Reader({ t, context }: { t: T; context: string }) {
   );
 }
 export function Catalogue({
+  chosenProduct,
   rows,
   brand,
   t,
@@ -88,6 +91,7 @@ export function Catalogue({
   onSearch,
   open,
 }: {
+  chosenProduct?: number;
   rows: Row[];
   brand: Row;
   t: T;
@@ -97,7 +101,14 @@ export function Catalogue({
   onSearch: (s: string) => void;
   open: Open;
 }) {
-  const sections = ["fert", "seed", "other", "machine"];
+  const sections = [
+    "fert",
+    "seed",
+    "equipment",
+    "partSale",
+    "other",
+    "machine",
+  ];
   const [stockOnly, stock] = useState(false);
   const [saved, save] = useState(() => readList<number>("shop.saved"));
   const [only, showSaved] = useState(false);
@@ -114,6 +125,7 @@ export function Catalogue({
   }
   const shown = rows.filter(
     (r) =>
+      (!chosenProduct || chosenProduct === r.id) &&
       (cat === "all" || cat === r.category) &&
       (!stockOnly || Number(r.stock) > 0) &&
       (!only || saved.includes(Number(r.id))) &&
@@ -125,6 +137,8 @@ export function Catalogue({
         labels[r.category],
         r.pack,
         r.description,
+        guide(r).use,
+        guide(r).crops,
         cropFor(String(r.name))?.slice(1, 3) || "",
         r.category === "machine" ? labels.rentals : "",
       ),
@@ -181,29 +195,47 @@ export function Catalogue({
           />
         )}
       </div>
+      <small className="shopHint">{t("compareHint")}</small>
       {selected.length > 0 && (
-        <section className="comparison">
+        <section id="compare" className="comparison" tabIndex={-1}>
           <div className="line">
             <strong>
               {t("compareItems")} · {selected.length}/3
             </strong>
             <button onClick={() => choose([])}>{t("clearSelection")}</button>
           </div>
-          {selected.map((r) => (
-            <p key={r.id}>
-              <strong>{t(productName(r))}</strong> ·{" "}
-              {r.availability === "ask" ? (
-                t("askPrice")
-              ) : (
-                <>
-                  ₹{r.price} /{" "}
-                  {r.category === "machine" ? t("day") : r.pack || t("unit")} ·{" "}
-                  {t("stock")} {r.stock}
-                </>
-              )}
-            </p>
-          ))}
+          <div className="compareColumns">
+            {selected.map((r) => (
+              <p key={r.id}>
+                <strong>{t(productName(r))}</strong>
+                <br />
+                {r.availability === "ask" ? (
+                  t("askPrice")
+                ) : (
+                  <>
+                    ₹{r.price} /{" "}
+                    {r.category === "machine" ? t("day") : r.pack || t("unit")}{" "}
+                    · {t("stock")} {r.stock}
+                  </>
+                )}
+                {r.availability === "ask" && r.pack && <span>{r.pack}</span>}
+                <span>{t(String(r.category))}</span>
+                {(guide(r).use || r.description) && (
+                  <span>{t(guide(r).use || String(r.description))}</span>
+                )}
+                {guide(r).crops && <span>{t(guide(r).crops || "")}</span>}
+                <button
+                  onClick={() => choose(compare.filter((n) => n !== r.id))}
+                >
+                  {t("remove")}
+                </button>
+              </p>
+            ))}
+          </div>
         </section>
+      )}
+      {q.trim() && !shown.length && (
+        <Google query={q.trim() + " agricultural uses Odisha"} t={t} />
       )}
       {!shown.length && (
         <p role="status">{t(rows.length ? "noMatch" : "noProducts")}</p>
@@ -223,9 +255,11 @@ export function Catalogue({
               {t(k === "machine" ? "rentals" : k)}{" "}
               <small>({items.length})</small>
             </h2>
+            {k === "fert" && <p className="soilFirst">{t("soilFirst")}</p>}
             <div className="cards gallery">
               {items.map((r) => {
                 const title = t(productName(r)),
+                  info = guide(r),
                   ask = r.availability === "ask",
                   action = k === "machine" ? "booking" : "enquiry";
                 return (
@@ -250,6 +284,23 @@ export function Catalogue({
                     </div>
                     <h3>{title}</h3>
                     {r.description && <p>{r.description}</p>}
+                    {info.use && <p className="useLine">{t(info.use)}</p>}
+                    {info.crops && (
+                      <small className="cropFit">
+                        <b>{t("cropExamples")}</b> · {t(info.crops)}
+                      </small>
+                    )}
+                    {info.use && (
+                      <Google
+                        t={t}
+                        query={
+                          title +
+                          (k === "fert"
+                            ? " fertilizer uses crops soil test Odisha ICAR"
+                            : " specifications farm use")
+                        }
+                      />
+                    )}
                     {ask ? (
                       <p>{t("askPrice")}</p>
                     ) : (
@@ -282,6 +333,19 @@ export function Catalogue({
                       />
                       {t("compareItems")}
                     </label>
+                    {compare.includes(Number(r.id)) && (
+                      <button
+                        className="compareJump"
+                        onClick={() => {
+                          document.getElementById("compare")?.focus();
+                          document
+                            .getElementById("compare")
+                            ?.scrollIntoView({ block: "center" });
+                        }}
+                      >
+                        {t("compareItems")} · {selected.length}/3 ↑
+                      </button>
+                    )}
                     {brand.phone && (
                       <div className="contact">
                         <a href={"tel:+91" + brand.phone}>{t("phone")}</a> ·{" "}

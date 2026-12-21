@@ -1,4 +1,7 @@
+import { FieldDiary, assessment, ScanReport } from "./fieldwork";
 import { uploadProduct } from "./product-photo";
+import { Google } from "./search";
+import { guide } from "./supplies.mjs";
 import { Admin } from "./admin";
 import { Planner } from "./planner";
 import { exportCsv } from "./reports";
@@ -118,7 +121,8 @@ const nav = ["home", "farm", "scan", "shop", "more"],
   ];
 const fields: Record<string, string> = {
   farm: "name crop area date location variety soilType waterSource target budget notes",
-  activity: "fieldId event name date quantity measure notes",
+  activity:
+    "fieldId crop variety event name date growth material quantity measure conditions labour notes",
   task: "fieldId name date status",
   expense: "fieldId type amount date name",
   brand: "name phone whatsapp address hours logo",
@@ -136,12 +140,27 @@ const fields: Record<string, string> = {
 };
 const choices: Record<string, string[]> = {
   measure: ["kg", "L", "mm", "bags", "hoursWorked"],
-  event: ["stage", "irrigation", "fert", "soil", "pests", "harvest"],
+  event: [
+    "stage",
+    "irrigation",
+    "fert",
+    "soil",
+    "pests",
+    "harvest",
+    "sowing",
+    "transplant",
+    "weeding",
+    "spray",
+  ],
   status: ["planned", "done"],
-  category: ["seed", "fert", "machine", "other"],
+  category: ["seed", "fert", "equipment", "partSale", "machine", "other"],
   type: ["cost", "income"],
 };
 const optional = [
+  "growth",
+  "material",
+  "conditions",
+  "labour",
   "budget",
   "description",
   "reorder",
@@ -156,7 +175,7 @@ const optional = [
   "image",
 ];
 const numeric =
-    "reorder budget area amount price stock rain age fieldId quantity image".split(
+    "labour reorder budget area amount price stock rain age fieldId quantity image".split(
       " ",
     ),
   checks = "spots bugs wilt recent wet wide".split(" ");
@@ -214,6 +233,7 @@ function App() {
     [offline, O] = state(false),
     [unavailable, serviceDown] = state(false),
     [q, Q] = state(""),
+    [chosenProduct, pickProduct] = state<number>(),
     [cat, C] = state("all"),
     [idx, I] = state(0),
     [result, A] = state(""),
@@ -291,6 +311,7 @@ function App() {
   function go(k: string, field?: Row, back = false) {
     if (!back && k !== page)
       history.pushState({ moPage: k }, "", k === "admin" ? "/admin" : "/");
+    pickProduct(undefined);
     if (k === "admin") selectAdmin("overview");
     filterMonth("");
     locate(k === "weather" && field ? String(field.location) : "");
@@ -301,7 +322,11 @@ function App() {
     S("");
     M("");
     Q("");
-    C(["machine", "seed", "fert", "other"].includes(k) ? k : "all");
+    C(
+      ["machine", "seed", "fert", "other", "equipment", "partSale"].includes(k)
+        ? k
+        : "all",
+    );
     A("");
     T({});
     H("");
@@ -314,7 +339,27 @@ function App() {
       !["register", "login", "scan"].includes(k);
     resume(login ? k : "");
     S(login ? "login" : k);
-    R(r);
+    if (k === "activity" || k === "scan") {
+      const farms = list("farm");
+      const f = r.fieldId
+        ? farms.find((x) => x.id === r.fieldId)
+        : !r.id && farms.length === 1
+          ? farms[0]
+          : undefined;
+      const linked = f && (!!r.fieldId || !r.crop || r.crop === f.crop);
+      const elapsed = f
+        ? Math.floor(
+            (Date.parse(today) - Date.parse(String(f.date))) / 86400000,
+          )
+        : -1;
+      R({
+        ...r,
+        fieldId: linked ? f.id : r.fieldId || "",
+        crop: r.crop || (linked ? f.crop : ""),
+        variety: r.variety || (linked ? f.variety : ""),
+        age: linked && elapsed >= 0 ? elapsed : "",
+      });
+    } else R(r);
     M("");
     scrollTo(0, 0);
   }
@@ -430,21 +475,9 @@ function App() {
       return M("error");
     if (form === "scan") {
       H("");
-      const notes = [
-        d.bugs ? "pest" : "",
-        d.wilt || d.wet ? "water" : "",
-        d.spots ? "spot" : "",
-        "safe",
-      ]
-        .filter(Boolean)
-        .map(t)
-        .join(" ");
-      T({
-        name: String(d.crop),
-        notes,
-        date: today,
-        ...(d.fieldId ? { fieldId: d.fieldId } : {}),
-      });
+      if (page !== "scan") go("scan");
+      T(assessment(d, t, today));
+      scrollTo(0, 0);
       S("");
       return;
     }
@@ -500,6 +533,7 @@ function App() {
         labels[r.status || "pending"],
         labels[r.kind],
         fieldName(r.fieldId),
+        list("farm").find((f) => f.id === r.fieldId)?.crop,
       ),
     );
   const needed = list("task").filter(
@@ -528,6 +562,7 @@ function App() {
         className="jumpRow"
         onClick={() => {
           go("shop");
+          pickProduct(Number(p.id));
           Q(t(productName(p)));
         }}
       >
@@ -659,6 +694,20 @@ function App() {
                         : value}
                   </div>
                 ))}
+              {k === "assessment" && (
+                <Google
+                  t={t}
+                  query={[
+                    r.name,
+                    r.part,
+                    r.color,
+                    r.symptoms,
+                    "crop symptoms Odisha OUAT ICAR",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+              )}
               {k === "task" && (
                 <>
                   {r.status === "planned" && r.date < today && (
@@ -859,7 +908,7 @@ function App() {
           {t("enableHolds")}
         </label>
       )}
-      {["farm", "scan"].includes(form) && (
+      {["farm", "scan", "activity"].includes(form) && (
         <datalist id="crops">
           {crops.map(([n, name]) => (
             <option key={n} value={t(name)} />
@@ -869,6 +918,7 @@ function App() {
       {form === "scan" && (
         <>
           <label>
+            <small>{t("scanPrivacy")}</small>
             {t("photo")}
             <input
               type="file"
@@ -912,6 +962,24 @@ function App() {
               {t(k)}
               <select
                 name={k}
+                onChange={(e) => {
+                  if (!["scan", "activity"].includes(form)) return;
+                  const id = Number(e.currentTarget.value),
+                    f = list("farm").find((x) => x.id === id);
+                  const days = f
+                    ? Math.floor(
+                        (Date.parse(today) - Date.parse(String(f.date))) /
+                          86400000,
+                      )
+                    : -1;
+                  R({
+                    ...row,
+                    fieldId: id || "",
+                    crop: f?.crop || "",
+                    variety: f?.variety || "",
+                    age: days >= 0 ? days : "",
+                  });
+                }}
                 defaultValue={
                   row.fieldId ??
                   (!row.id && fieldOptions.length === 1
@@ -950,6 +1018,9 @@ function App() {
               </select>
             ) : (
               <input
+                key={
+                  ["crop", "variety", "age"].includes(k) ? k + row.fieldId : k
+                }
                 list={k === "crop" ? "crops" : undefined}
                 name={k}
                 defaultValue={
@@ -1107,6 +1178,18 @@ function App() {
     const shortcuts = diary ? (
       <>
         <p>{t("diaryHelp")}</p>
+        <FieldDiary
+          farm={
+            list("farm").find((f) => String(f.id) === plot) ||
+            (!plot && list("farm").length === 1 ? list("farm")[0] : undefined)
+          }
+          list={list}
+          t={t}
+          today={today}
+          select={setPlot}
+          scan={() => openRecord("scan")}
+          task={(r) => open("task", r)}
+        />
         <div className="featured diary">
           {choices.event.map((e, i) => (
             <button
@@ -1122,11 +1205,18 @@ function App() {
                     "kg",
                     "hoursWorked",
                     "kg",
+                    "kg",
+                    "hoursWorked",
+                    "hoursWorked",
+                    "L",
                   ][i],
                 })
               }
             >
-              <Picture index={[24, 30, 12, 26, 4, 0][i]} alt="" />
+              <Picture
+                index={[24, 30, 12, 26, 4, 0, 8, 25, 23, 36][i]}
+                alt=""
+              />
               {t(e)}
             </button>
           ))}
@@ -1241,6 +1331,16 @@ function App() {
                     "Amount INR",
                     "Quantity",
                     "Unit",
+                    ...(diary
+                      ? [
+                          "Crop",
+                          "Variety",
+                          "Stage",
+                          "Input",
+                          "Conditions",
+                          "Labour hours",
+                        ]
+                      : []),
                   ],
                   ...entries.map((r) => [
                     r.date,
@@ -1251,6 +1351,16 @@ function App() {
                     r.amount,
                     r.quantity,
                     r.measure,
+                    ...(diary
+                      ? [
+                          r.crop,
+                          r.variety,
+                          r.growth,
+                          r.material,
+                          r.conditions,
+                          r.labour,
+                        ]
+                      : []),
                   ]),
                 ])
               }
@@ -1411,9 +1521,16 @@ function App() {
               </button>
             </div>
             <div className="featured categoryShelf">
-              {["fert", "seed", "other", "machine"].map((key, i) => (
+              {[
+                "fert",
+                "seed",
+                "equipment",
+                "partSale",
+                "other",
+                "machine",
+              ].map((key, i) => (
                 <button key={key} onClick={() => go(key)}>
-                  <Picture index={[12, 8, 22, 14][i]} alt="" />
+                  <Picture index={[12, 8, 36, 38, 22, 14][i]} alt="" />
                   <span>
                     {t(key === "machine" ? "rentals" : key)}{" "}
                     <ArrowRight size={19} />
@@ -1474,6 +1591,9 @@ function App() {
                 speech.onerror = () => M("error");
                 speech.start();
               })}
+            {q.trim() && (
+              <Google t={t} query={q.trim() + " agriculture Odisha OUAT"} />
+            )}
             {faqContent()}
           </>
         );
@@ -1486,6 +1606,8 @@ function App() {
                 labels[p.category],
                 p.pack,
                 p.description,
+                guide(p).use,
+                guide(p).crops,
                 cropFor(String(p.name))?.slice(1, 3) || "",
               ),
             )
@@ -1511,6 +1633,9 @@ function App() {
         return (
           <>
             {search}
+            {q.trim() && (
+              <Google query={q.trim() + " agriculture Odisha"} t={t} />
+            )}
             {found.length > 0 && (
               <article className="productSearch">
                 <h3>{t("shop")}</h3>
@@ -1617,6 +1742,8 @@ function App() {
       case "machine":
       case "seed":
       case "fert":
+      case "equipment":
+      case "partSale":
       case "other":
         return (
           <Catalogue
@@ -1625,9 +1752,19 @@ function App() {
             open={open}
             t={t}
             cat={cat}
-            setCat={C}
+            chosenProduct={chosenProduct}
+            setCat={(category) => {
+              if (chosenProduct) {
+                pickProduct(undefined);
+                Q("");
+              }
+              C(category);
+            }}
             q={q}
-            onSearch={Q}
+            onSearch={(text) => {
+              pickProduct(undefined);
+              Q(text);
+            }}
           />
         );
       case "weather":
@@ -1704,6 +1841,10 @@ function App() {
                 {!list("market").length && <p>{t("noPrices")}</p>}
               </>
             )}
+            <Google
+              t={t}
+              query={(q.trim() || t(page)) + " agriculture Odisha"}
+            />
             {listing(page)}
             <Directory
               key={page}
@@ -1720,20 +1861,19 @@ function App() {
       case "scan":
         return report.name ? (
           <article>
-            <Picture index={photoFor(report)} alt={String(report.name)} />
-            <h2>{report.name}</h2>
-            {report.notes}
-            <br />
-            {(local || data.user) &&
+            <ScanReport row={report} t={t} />
+            {(local || (data.user && !offline && navigator.onLine)) &&
               button("save", () =>
                 send("save", { kind: "assessment", ...report }),
               )}
             {!local &&
-              !data.user &&
+              (!data.user || offline || !navigator.onLine) &&
               button("saveDevice", async () => {
                 try {
+                  const localCheck = { ...report };
+                  delete localCheck.fieldId;
                   Records(
-                    await device("save", { kind: "assessment", ...report }),
+                    await device("save", { kind: "assessment", ...localCheck }),
                   );
                   Local(true);
                   T({});

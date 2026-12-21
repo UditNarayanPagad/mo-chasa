@@ -27,3 +27,15 @@ Three optimized WebP sheets include 36 generated illustrative tiles. They do not
 ## Dashboard assets
 
 The new paddy-field illustration is AI-generated. The hills graphic is an original SVG. Inter, Noto Sans Oriya and Noto Sans Devanagari are self-hosted variable font subsets from Fontsource, licensed under the SIL Open Font License. The original licence texts are in public/fonts. No remote font or image request is needed.
+
+## Odisha weather search
+
+The additional postal directory covers 8,845 distinct name, district and PIN combinations across 30 districts (941 PIN codes). Localities refer to India Post offices, including rural branch offices and urban areas. Some villages share an office. 1,194 entries use the median of nearby records within the same district and PIN when the source coordinate is missing or far outside the local cluster. Others use the supplied coordinates rounded to four decimals. Postal locations are approximate and may contain errors. Prefer GPS at the field. Weather remains a model forecast with no village-level sensor claim.
+
+The source is [india-pincode 2.5.9](https://www.npmjs.com/package/india-pincode/v/2.5.9) by Deepak Kumar (MIT). Rebuild the local directory with Node 24 from a working directory containing scripts/places.mjs.
+
+    npm pack india-pincode@2.5.9 --ignore-scripts --pack-destination /tmp
+    tar -xOf /tmp/india-pincode-2.5.9.tgz package/data/pincodes.json.gz | gzip -dc > /tmp/mo-post.json
+    node scripts/places.mjs /tmp/mo-post.json
+
+The new weather scene and illustrated products are generated assets for this app. Search Google opens a new tab with the displayed topic or query only when selected. Crop searches can include crop name, affected part, colour and symptom labels. Photos, farm identifiers and diary notes are excluded.

@@ -122,6 +122,46 @@ test("Demo preview", async (t) => {
     return { p, click, more, fill, check };
   }
   await t.test(
+    "Four digit PIN stays bound to the registering browser",
+    async () => {
+      const { p, click, fill } = await setup();
+      const account = { email: "device@example.org", password: "0246" };
+      const sent = [];
+      p.on("request", (req) => {
+        if (req.url().endsWith("/api/auth"))
+          sent.push(req.postDataJSON().password);
+      });
+      await click("Account");
+      await click("Create account");
+      await fill(account);
+      await click("Create account");
+      await p.getByText(account.email, { exact: true }).waitFor();
+      await click("Sign out");
+      await p.locator(".hero").waitFor();
+      await p.reload();
+      await click("Sign in");
+      await fill({ ...account, password: "0247" });
+      await click("Sign in");
+      await p.getByText(/Email or password is incorrect/).waitFor();
+      await fill(account);
+      await click("Sign in");
+      await p.locator(".auth").waitFor({ state: "hidden" });
+      await click("Account");
+      await p.getByText(account.email, { exact: true }).waitFor();
+      assert.equal(sent.length, 3);
+      assert.equal(sent[0], sent[2]);
+      assert.notEqual(sent[0], sent[1]);
+      assert.ok(sent.every((x) => x.length > 32));
+      await p.close();
+      const other = await setup();
+      await other.click("Sign in");
+      await other.fill(account);
+      await other.click("Sign in");
+      await other.p.getByText(/browser where you created this PIN/).waitFor();
+      await other.p.close();
+    },
+  );
+  await t.test(
     "Shop groups, images, search, stop reading and cancel on navigation",
     async () => {
       const { p, click, more, check } = await setup();
@@ -129,13 +169,31 @@ test("Demo preview", async (t) => {
       await p.locator(".product").first().waitFor();
       const titles = await p.locator("main h2").allTextContents();
       assert.deepEqual(titles, [
-        "Fertilizers (4)",
+        "Fertilizers (10)",
         "Seeds (4)",
+        "Equipment for sale (2)",
+        "Spare parts (4)",
         "Other (2)",
         "Machinery rentals (2)",
       ]);
-      assert.equal(await p.locator(".product [role=img]").count(), 12);
+      assert.equal(await p.locator(".product [role=img]").count(), 24);
       await check("shop");
+      await click("Equipment for sale");
+      assert.equal(await p.locator(".product").count(), 2);
+      assert.equal(await p.locator(".product .supplyArt").count(), 2);
+      assert.equal(
+        await p
+          .locator(".product")
+          .getByRole("button", { name: "Enquire" })
+          .count(),
+        2,
+      );
+      await click("Spare parts");
+      assert.equal(await p.locator(".product").count(), 4);
+      await click("Fertilizers");
+      assert.equal(await p.locator(".cropFit").count(), 10);
+      await click("All");
+
       await click("Favourites · Compost");
       await click("Local updates");
       await p

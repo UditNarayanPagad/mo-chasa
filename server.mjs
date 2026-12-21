@@ -1,3 +1,4 @@
+import { supplies } from "./supplies.mjs";
 import { schemas } from "./schemas.mjs";
 import { transfers } from "./transfer.mjs";
 import { accounts } from "./accounts.mjs";
@@ -63,6 +64,13 @@ if (["promote", "staff", "demote"].includes(process.argv[2])) {
   process.argv[3] = process.argv[3].toLowerCase();
   transaction(db, () => {
     if (
+      role === "admin" &&
+      query("SELECT 1 FROM users WHERE role='admin' AND email!=?").get(
+        process.argv[3],
+      )
+    )
+      throw Error("An administrator already exists");
+    if (
       !query("UPDATE users SET role=? WHERE email=?").run(role, process.argv[3])
         .changes
     )
@@ -113,10 +121,10 @@ if (
   query("SELECT 1 FROM records WHERE owner='demo' AND kind='product'").get()
 )
   throw Error("Use a production database without sample products");
-if ((!production || process.argv[2] === "catalogue") && version < 3) {
+if ((!production || process.argv[2] === "catalogue") && version < 4) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (!demo) {
+    if (!demo && version < 3) {
       // Retire synthetic stock from the old preview without touching user-created entries.
       for (const [name, category, price, stock] of starter) {
         const original = JSON.stringify({ name, category, price, stock });
@@ -143,7 +151,21 @@ if ((!production || process.argv[2] === "catalogue") && version < 3) {
               : { name, category, availability: "ask" },
           );
       }
-    db.exec("PRAGMA user_version=3; COMMIT");
+    for (const [index, [title, category]] of supplies.entries()) {
+      const name = title.split("|")[0];
+      if (
+        !query(
+          "SELECT 1 FROM records WHERE kind='product' AND lower(trim(data->>'name'))=lower(?)",
+        ).get(name)
+      )
+        add("catalogue", "product", {
+          name,
+          category,
+          image: 36 + index,
+          availability: "ask",
+        });
+    }
+    db.exec("PRAGMA user_version=4; COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;

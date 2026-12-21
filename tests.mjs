@@ -320,7 +320,69 @@ test("Production", async (t) => {
       await click("My farm");
       await click("Use this device only");
       await p.getByText("My field").waitFor();
+      // Use the installed shell with all browser networking disabled.
+      await click("Field diary");
+      await click("Sowing");
+      assert.equal(await p.inputValue("[name=crop]"), "Paddy");
+      for (const [k, v] of Object.entries({
+        variety: "Swarna",
+        growth: "Seedling",
+        material: "Certified seed",
+        conditions: "Moist soil",
+        labour: "2",
+        notes: "West bund",
+      }))
+        await p.fill("[name=" + k + "]", v);
+      await click("Save");
+      await p.getByText(/Certified seed/).waitFor();
+      await click("Scan crop · Paddy");
+      await p.locator("input[type=file]").setInputFiles("public/icon.png");
+      await p.locator("form img").evaluate((img) => img.decode());
+      assert.equal(await p.inputValue("[name=crop]"), "Paddy");
+      for (const [k, v] of Object.entries({
+        part: "Leaf",
+        color: "Yellow",
+        last: "None",
+      }))
+        await p.fill("[name=" + k + "]", v);
+      await p.check("[name=spots]");
+      await p.check("[name=recent]");
+      await click("Check symptoms");
+      await p
+        .locator(".scanResult")
+        .getByText(/After rain/)
+        .waitFor();
+      assert.equal(await p.locator(".scanResult .googleLink").count(), 0);
+      await click("Save");
+      await p.getByText("Saved", { exact: true }).waitFor();
+      await p.reload();
+      await click("My farm");
+      await click("Use this device only");
+      await click("Field diary");
+      await p.getByText(/Moist soil/).waitFor();
+      await p.locator(".fieldOverview details summary").click();
+      await p
+        .locator(".fieldOverview details")
+        .getByText(/After rain/)
+        .waitFor();
+      await click("Home");
+      await click("Weather");
+      await p.getByRole("searchbox").fill("୭୫୨୧୦୧");
+      await click("Balianta · Khordha · 752101");
+      await p
+        .locator(".forecast")
+        .getByText(/Balianta/)
+        .waitFor();
       await p.context().setOffline(false);
+      await click("More");
+      await click("Crop checks");
+      const googleURL = new URL(
+        await p.locator("article .googleLink").first().getAttribute("href"),
+      );
+      assert.equal(googleURL.host, "www.google.com");
+      assert.match(googleURL.searchParams.get("q"), /Paddy Leaf Yellow/);
+      assert.ok(!googleURL.searchParams.get("q").includes("My field"));
+
       await click("Account");
       await click("Sign in");
       await p.fill("[name=email]", "b@example.org");

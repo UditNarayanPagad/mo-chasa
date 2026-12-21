@@ -1,5 +1,5 @@
 import { getPref, setPref } from "./storage";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   ArrowRight,
   Moon,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { forecast, metURL } from "./forecast.mjs";
 import { Picture } from "./resources";
-type Town = [string, string, number, number];
+import { directory, type Town } from "./places";
 type Weather = ReturnType<typeof forecast>;
 type Translate = (s: string) => string;
 const capital: Town = ["Bhubaneswar", "Odisha", 20.272, 85.834];
@@ -51,7 +51,7 @@ const match = (s: string) =>
   )
     .toLowerCase()
     .trim();
-const cacheKey = (p: Town) => "met:" + p.slice(2).join(",");
+const cacheKey = (p: Town) => "met:" + p.slice(2, 4).join(",");
 function initialTown(): Town {
   try {
     return JSON.parse(getPref("town") || "null") || capital;
@@ -92,6 +92,8 @@ export function WeatherPanel({
     [data, set] = useState<Weather>(),
     [reload, refresh] = useState(0),
     [gps, setGPS] = useState("");
+  const search = useMemo(() => directory(towns), [towns]);
+  const [limit, more] = useState(12);
   const [direct, allow] = useState(false);
   const lang = ["en", "or", "hi"][Number(getPref("lang") ?? 1)] || "en";
   const [name, region, lat, lon] = town;
@@ -106,14 +108,27 @@ export function WeatherPanel({
   }
   useEffect(() => {
     if (!mini)
-      fetch("/towns.json")
-        .then((r) => r.json())
+      Promise.all(
+        ["/towns.json", "/odisha.json"].map((src) =>
+          fetch(src)
+            .then((r) => r.json())
+            .catch(() => []),
+        ),
+      )
+        .then(([cities, villages]) => cities.concat(villages))
         .then((all: Town[]) => {
           setTowns(all);
           if (place) {
-            const found = all.find(
-              (x) => x[0].toLowerCase() === match(place.split(",")[0]),
+            const options = directory(all)(match(place));
+            const exact = options.filter(
+              (x) => x[0].toLowerCase() === match(place),
             );
+            const found =
+              exact.length === 1
+                ? exact[0]
+                : options.length === 1
+                  ? options[0]
+                  : exact.find((x) => x[1] === "Odisha");
             if (found) choose(found);
             else {
               setQ(place);
@@ -195,16 +210,15 @@ export function WeatherPanel({
     };
   }, []);
   const text = match(query),
-    results = text
-      ? towns
-          .filter((x) => x[0].toLowerCase().startsWith(text))
-          .sort(
-            (a, b) =>
-              Number(b[0].toLowerCase() === text) -
-              Number(a[0].toLowerCase() === text),
-          )
-          .slice(0, 10)
-      : [];
+    results = useMemo(
+      () => [
+        ...new Set([
+          ...search(text),
+          ...(text !== query.trim().toLowerCase() ? search(query) : []),
+        ]),
+      ],
+      [search, text, query],
+    );
   const now = data?.current,
     days = data?.days;
   if (mini) {
@@ -294,9 +308,13 @@ export function WeatherPanel({
           aria-label={t("town")}
           placeholder={t("town")}
           value={query}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            more(12);
+            setGPS("");
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && results.length) choose(results[0]);
+            if (e.key === "Enter" && results.length === 1) choose(results[0]);
           }}
         />
         <button
@@ -324,11 +342,17 @@ export function WeatherPanel({
       {gps && <p role="status">{t(gps)}</p>}
       {text && (
         <div className="results">
-          {results.map((p) => (
+          {results.slice(0, limit).map((p) => (
             <button key={p.join()} onClick={() => choose(p)}>
               {p[0]} · {p[1]}
+              {p[4] && " · " + p[4]}
             </button>
           ))}
+          {results.length > limit && (
+            <button onClick={() => more(limit + 24)}>
+              {t("more")} ({results.length - limit})
+            </button>
+          )}
           {!results.length && t("noTown")}
         </div>
       )}
@@ -349,11 +373,13 @@ export function WeatherPanel({
         ))}
       </div>
       <section className="forecast">
-        {now && <Picture index={now.rain ? 28 : 29} alt="" />}
+        {now && <Picture index="/weather.webp" alt="" />}
         <div>
           <h2>
             <MapPin /> {name} {region && "· " + region}
+            {town[4] && " · " + town[4]}
           </h2>
+          {town[4] && <p>{t(town[5] ? "pinEstimate" : "postalEstimate")}</p>}
           {now && (
             <>
               <strong>{Math.round(now.temp)}°C</strong> {t("model")} ·{" "}
@@ -478,7 +504,10 @@ export function WeatherPanel({
         </>
       )}
       <small>
-        {t("places")} · <a href="https://www.geonames.org/">GeoNames</a> /{" "}
+        <a href="https://www.npmjs.com/package/india-pincode">
+          Odisha · India Post / india-pincode
+        </a>{" "}
+        · {t("places")} · <a href="https://www.geonames.org/">GeoNames</a> /{" "}
         <a href="https://github.com/lutangar/cities.json">cities.json</a> ·{" "}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
       </small>

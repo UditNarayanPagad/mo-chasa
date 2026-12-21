@@ -1,3 +1,5 @@
+import { Google } from "./search";
+import { supplies } from "./supplies.mjs";
 import { ogd } from "./mandi.mjs";
 import { readList, setPref } from "./storage";
 import { useState } from "react";
@@ -13,6 +15,25 @@ export function Picture({
   index: number | string;
   alt: string;
 }) {
+  if (typeof index === "number" && index >= 36 && index <= 47)
+    return (
+      <div
+        role={alt ? "img" : undefined}
+        aria-label={alt || undefined}
+        className="picture supplyArt"
+      >
+        <span
+          style={{
+            backgroundPosition:
+              (((index - 36) % 4) * 100) / 3 +
+              "% " +
+              Math.floor((index - 36) / 4) * 50 +
+              "%",
+          }}
+        />
+      </div>
+    );
+  if (index === 28 || index === 29) index = "/weather.webp";
   if (typeof index === "string")
     return (
       <div className="picture">
@@ -147,6 +168,7 @@ export const crops: [number, string, string, string][] = [
   ],
 ];
 export const products: [number, string][] = [
+  ...supplies.map(([name], i): [number, string] => [36 + i, name]),
   [8, "Paddy seed|ଧାନ ବିହନ|धान बीज"],
   [9, "Maize seed|ମକା ବିହନ|मक्का बीज"],
   [10, "Mustard seed|ସୋରିଷ ବିହନ|सरसों बीज"],
@@ -400,6 +422,17 @@ export function Directory({
                 </button>
               </div>
               <p>{t(desc)}</p>
+              <Google
+                query={
+                  t(title) +
+                  " " +
+                  (page === "article"
+                    ? "crop cultivation guide OUAT"
+                    : "official agriculture") +
+                  " Odisha"
+                }
+                t={t}
+              />
               {url ? (
                 <a
                   className="out"

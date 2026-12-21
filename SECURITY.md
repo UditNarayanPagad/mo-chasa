@@ -1,5 +1,11 @@
 # Security boundaries
 
+## Four-digit farmer PIN
+
+The browser accepts four decimal digits for a farmer PIN. A non-exportable, randomly generated Web Crypto key stored in IndexedDB binds the login to the browser profile and site origin. The browser sends a derived credential scoped to the email. The raw PIN is never sent to Supabase or saved. The existing long password option remains portable and the server rejects raw four-digit registrations. The shopkeeper should always use a strong password.
+
+A PIN is unsuitable for shared devices. A person with access to the same browser can attempt guesses and local guest data is visible to users of that browser. Existing rate limits apply. Clearing site data, changing the domain or losing the browser key requires a saved recovery code or independently verified assistance. Save the code under Account security and store it separately. Email confirmation is required on Supabase when enabled. Guest farm records need no email.
+
 ## Vercel and Supabase
 
 Store the Supabase secret only in trusted server environments. It bypasses RLS. The browser submits same-origin requests with an X-Mo header. HttpOnly Secure cookies carry access and refresh tokens. The server verifies the user with Auth and the database checks session membership before returning private rows. Only service_role may call the gateway. No application table has direct browser permissions. Roles are assigned in the SQL Editor for independently verified accounts. New operator permissions require a fresh sign-in. The recovery flow consumes a one-time code before requesting a password change from Auth. If the second step fails, the code remains consumed.

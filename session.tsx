@@ -1,3 +1,4 @@
+import { credential, isPin, PinError } from "./device-pin";
 import { useState } from "react";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { labels } from "./labels";
@@ -65,6 +66,7 @@ export async function signIn(body: object) {
   return current;
 }
 export function problem(e: unknown, path: string) {
+  if (e instanceof PinError) return e.message;
   if (!(e instanceof ApiError)) return "networkError";
   if (e.status === 412) return "confirmAccount";
   if (e.status === 503) return "serviceDown";
@@ -109,7 +111,7 @@ function Password({
           autoComplete={fresh ? "new-password" : "current-password"}
           autoCapitalize="off"
           spellCheck={false}
-          minLength={fresh ? 10 : 1}
+          minLength={fresh ? 4 : 1}
           maxLength={128}
           required
           type={show ? "text" : "password"}
@@ -147,16 +149,30 @@ export function AuthForm({
 }) {
   const [email, setEmail] = useState("");
   const [invalid, warn] = useState("");
+  const [preparing, prepare] = useState(false);
   return (
     <form
       className="auth"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
-        if (mode !== "login" && String(values.password).trim().length < 10)
+        const raw = String(values.password);
+        if (mode !== "login" && raw.trim().length < 10 && !isPin(raw))
           return warn("credentialRules");
-        if (mode === "recover") submit("recover", values);
-        else submit("auth", { ...values, register: mode === "register" });
+        prepare(true);
+        try {
+          values.password = await credential(
+            String(values.email),
+            raw,
+            mode !== "login",
+          );
+          if (mode === "recover") submit("recover", values);
+          else submit("auth", { ...values, register: mode === "register" });
+        } catch (e) {
+          warn(problem(e, "auth"));
+        } finally {
+          prepare(false);
+        }
       }}
     >
       <LockKeyhole color="#176b3a" size={30} />
@@ -197,9 +213,14 @@ export function AuthForm({
         </label>
       )}
       <Password key={mode} t={t} fresh={mode !== "login"} />
-      {mode !== "login" && <small>{t("credentialRules")}</small>}
+      <small>{t("credentialRules")}</small>
+      {mode !== "login" && <p className="pinNote">{t("pinNote")}</p>}
       {(invalid || error) && <p role="alert">{t(invalid || error)}</p>}
-      <button className="solid" onClick={() => warn("")} disabled={busy}>
+      <button
+        className="solid"
+        onClick={() => warn("")}
+        disabled={busy || preparing}
+      >
         {t(busy ? "working" : mode)}
       </button>
       <div className="filters">
@@ -269,6 +290,13 @@ export function Security({
           show("");
           set("");
           try {
+            body.password = await credential(email, String(body.password));
+            if (action === "change") {
+              const next = String(body.replacement);
+              if (next.trim().length < 10 && (!isPin(next) || !deletable))
+                return set(deletable ? "credentialRules" : "strongPass");
+              body.replacement = await credential(email, next, true);
+            }
             const reply = await api("security", { ...body, action });
             form.reset();
             if (action === "delete") return deleted();
@@ -321,7 +349,8 @@ export function Security({
         {action === "change" && (
           <>
             <Password name="replacement" fresh t={t} />
-            <small>{t("credentialRules")}</small>
+            <small>{t(deletable ? "credentialRules" : "strongPass")}</small>
+            {deletable && <p>{t("pinNote")}</p>}
           </>
         )}
         <button className="solid" disabled={busy}>
@@ -366,6 +395,14 @@ Object.assign(labels, {
   hide: "Hide|ଲୁଚାନ୍ତୁ|छिपाएँ",
   working: "Please wait…|ଅପେକ୍ଷା କରନ୍ତୁ…|प्रतीक्षा करें…",
   credentialRules:
+    "Use a 4-digit PIN on this browser or a 10–128 character password on any device.|ଏହି ବ୍ରାଉଜରରେ ୪ ଅଙ୍କର ପିନ୍ ବା ସବୁ ଡିଭାଇସ ପାଇଁ ୧୦–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ।|इस ब्राउज़र पर 4 अंकों का पिन या सभी डिवाइस के लिए 10–128 अक्षर का पासवर्ड रखें।",
+  pinNote:
+    "Use your own email. A PIN works only in this browser. Save a recovery code under Account security before clearing data or changing phones.|ନିଜ ଇମେଲ୍ ଦିଅନ୍ତୁ। ପିନ୍ କେବଳ ଏହି ବ୍ରାଉଜରରେ ଚାଲିବ। ଫୋନ ବଦଳାଇବା ବା ତଥ୍ୟ ହଟାଇବା ପୂର୍ବରୁ ଖାତା ସୁରକ୍ଷାରୁ କୋଡ୍ ରଖନ୍ତୁ।|अपना ईमेल दें। पिन इसी ब्राउज़र में चलेगा। फ़ोन बदलने या डेटा मिटाने से पहले खाता सुरक्षा से रिकवरी कोड सहेजें।",
+  pinMissing:
+    "Use the browser where you created this PIN, or reset with your saved recovery code.|ପିନ୍ ତିଆରି କରିଥିବା ବ୍ରାଉଜର ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ବ୍ୟବହାର କରନ୍ତୁ।|पिन बनाने वाला ब्राउज़र या सहेजा रिकवरी कोड इस्तेमाल करें।",
+  pinUnavailable:
+    "PIN needs secure browser storage. Allow site data or use a longer password.|ପିନ୍ ପାଇଁ ବ୍ରାଉଜରରେ ତଥ୍ୟ ରଖିବାକୁ ଦିଅନ୍ତୁ ବା ଲମ୍ବା ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|पिन के लिए ब्राउज़र में डेटा रखने दें या लंबा पासवर्ड चुनें।",
+  strongPass:
     "Use a valid email and a password of 10–128 characters.|ସଠିକ ଇମେଲ ଓ ୧୦–୧୨୮ ଅକ୍ଷରର ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।|सही ईमेल और 10–128 अक्षर का पासवर्ड दें।",
   duplicate:
     "That email is registered. Sign in or use a saved recovery code.|ଇମେଲ ପଞ୍ଜୀକୃତ। ଲଗ୍ ଇନ୍ କରନ୍ତୁ କିମ୍ବା ପୁନରୁଦ୍ଧାର କୋଡ୍ ଦିଅନ୍ତୁ।|ईमेल पंजीकृत है। लॉग इन करें या रिकवरी कोड दें।",

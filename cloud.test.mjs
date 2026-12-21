@@ -57,6 +57,12 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
   `);
   const rows = async (sql, ...args) => (await db.query(sql, args)).rows;
   await db.exec(migration);
+  const additions = readFileSync(
+    "supabase/migrations/202612210002_supplies.sql",
+    "utf8",
+  );
+  await db.exec(additions);
+  await db.exec(additions);
   await t.test(
     "RLS locked down, only service role may call the gateway",
     async () => {
@@ -276,7 +282,7 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
     async () => {
       assert.deepEqual(await guest("healthz"), { status: "ok" });
       const initial = await guest();
-      assert.equal(initial.rows.length, 12);
+      assert.equal(initial.rows.length, 24);
       assert.ok(
         initial.rows.every((p) => p.availability === "ask" && !p.price),
       );
@@ -584,6 +590,53 @@ test("Supabase PostgreSQL migration with isolated Auth and Storage HTTP fixtures
         true,
       );
       await page.close();
+    },
+  );
+  await t.test(
+    "Single shop, stock-linked sprayer sales and spare parts",
+    async () => {
+      await assert.rejects(
+        rows("select mo_private.set_role($1,$2)", customer, "admin"),
+        /duplicate key/,
+      );
+      for (const category of ["equipment", "partSale"]) {
+        const product = (await ofKind(admin, "product")).find(
+          (r) => r.category === category,
+        );
+        assert.ok(product && product.image >= 36);
+        await admin("save", {
+          ...product,
+          price: 350,
+          stock: 3,
+          reservable: "on",
+        });
+        await farmer(
+          "save",
+          { kind: "booking", product: product.id, date: now },
+          409,
+        );
+        await farmer("save", {
+          kind: "reservation",
+          product: product.id,
+          quantity: 1,
+          revision: 1,
+        });
+        const { id } = (await ofKind(farmer, "reservation")).find(
+          (r) => r.product === product.id,
+        );
+        await admin("decision", { id, status: "accepted" });
+        await admin("decision", { id, status: "fulfilled" });
+        const line = (await admin("books")).records.find(
+          (b) => b.requestId === id,
+        );
+        assert.equal(line.type, "sale");
+        assert.equal(line.paise, 35000);
+        assert.equal(
+          (await ofKind(guest, "product")).find((r) => r.id === product.id)
+            .stock,
+          2,
+        );
+      }
     },
   );
   await t.test(

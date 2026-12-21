@@ -40,4 +40,4 @@ The sample command requires a build and a private, isolated origin. DATA_DIR ove
     NODE_ENV=production node server.mjs catalogue
     PORT=5190 npm start
 
-Provision that directory for the service user first. The catalogue command is optional. It installs enquiry-only illustrations once. Skip it for an empty store. Review DEPLOYMENT.md before public access. Use HTTPS for production cookies. Plain HTTP on a remote IP will not retain a production session.
+Provision that directory for the service user first. The catalogue command is optional. It installs enquiry-only illustrations once. Run it again after upgrading from the original 12-item catalogue to add the new items. Keep one shopkeeper account. Skip it for an empty store. Review DEPLOYMENT.md before public access. Use HTTPS for production cookies. Plain HTTP on a remote IP will not retain a production session.

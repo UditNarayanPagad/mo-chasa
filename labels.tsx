@@ -20,7 +20,7 @@ export const labels: Record<string, string> = {
   market: "Market prices|ବଜାର ଦର|मंडी भाव",
   calc: "Calculator|ହିସାବ|गणना",
   expense: "Expense book|ଖର୍ଚ୍ଚ ଖାତା|खर्च खाता",
-  machine: "Machinery|ଯନ୍ତ୍ରପାତି|मशीनें",
+  machine: "Rent machinery|ଯନ୍ତ୍ର ଭଡ଼ା|मशीन किराया",
   help: "Expert help|ବିଶେଷଜ୍ଞ ସହାୟତା|विशेषज्ञ सहायता",
   article: "Library|ପାଠାଗାର|पुस्तकालय",
   scheme: "Schemes|ଯୋଜନା|योजनाएँ",
@@ -131,10 +131,10 @@ Object.assign(labels, {
 });
 Object.assign(labels, {
   week: "7-day forecast|୭ ଦିନର ପୂର୍ବାନୁମାନ|7 दिन का पूर्वानुमान",
-  town: "Search Indian cities and towns|ସହର ଖୋଜନ୍ତୁ|शहर या कस्बा खोजें",
+  town: "Village, town or PIN code|ଗାଁ, ସହର ବା ପିନ୍ କୋଡ୍|गाँव, शहर या पिन कोड",
   gps: "Use my location|ମୋ ଅବସ୍ଥାନ|मेरी जगह",
   noTown:
-    "No matching town. Try a nearby city or GPS in India.|ନିକଟ ସହର କିମ୍ବା GPS ବାଛନ୍ତୁ।|पास का शहर या GPS चुनें।",
+    "Try a nearby post office, village with district, PIN code or GPS.|ନିକଟ ସହର କିମ୍ବା GPS ବାଛନ୍ତୁ।|पास का शहर या GPS चुनें।",
   noGPS: "Location unavailable. Search by town.|ସହର ଖୋଜନ୍ତୁ।|शहर खोजें।",
   loading: "Loading…|ଲୋଡ୍ ହେଉଛି…|लोड हो रहा है…",
   unavailable:
@@ -295,7 +295,7 @@ Object.assign(labels, {
   mandiFile:
     "Accepts up to 50 reviewed AGMARKNET records in JSON. Confirm the date, licence and ₹ per quintal before publishing.|୫୦ଟି ଯାଏଁ AGMARKNET JSON ତଥ୍ୟ। ତାରିଖ, ଅନୁମତି ଓ କୁଇଣ୍ଟାଲ ଦର ଯାଞ୍ଚ କରନ୍ତୁ।|50 तक AGMARKNET JSON रिकॉर्ड। प्रकाशन से पहले तारीख, लाइसेंस और प्रति क्विंटल दर जाँचें।",
   unattended:
-    "No shop operator is set up yet. Requests will be saved, but replies and approvals must wait.|ଦୋକାନ ପରିଚାଳକ ଯୋଗ ହୋଇନାହାନ୍ତି। ଅନୁରୋଧ ସଞ୍ଚୟ ହେବ। ଉତ୍ତର ଓ ମଞ୍ଜୁରି ପାଇଁ ଅପେକ୍ଷା କରନ୍ତୁ।|दुकान प्रबंधक अभी जुड़ा नहीं है। अनुरोध सहेजा जाएगा। जवाब और मंजूरी के लिए प्रतीक्षा करें।",
+    "We are setting up the shop. You can leave a request for us to review.|ଦୋକାନ ପରିଚାଳକ ଯୋଗ ହୋଇନାହାନ୍ତି। ଅନୁରୋଧ ସଞ୍ଚୟ ହେବ। ଉତ୍ତର ଓ ମଞ୍ଜୁରି ପାଇଁ ଅପେକ୍ଷା କରନ୍ତୁ।|दुकान प्रबंधक अभी जुड़ा नहीं है। अनुरोध सहेजा जाएगा। जवाब और मंजूरी के लिए प्रतीक्षा करें।",
 });
 Object.assign(labels, {
   favourites: "Favourites|ପସନ୍ଦ|पसंदीदा",
@@ -357,7 +357,7 @@ Object.assign(labels, {
   prevWeek: "Previous week|ଗତ ସପ୍ତାହ|पिछला सप्ताह",
   nextWeek: "Next week|ଆସନ୍ତା ସପ୍ତାହ|अगला सप्ताह",
   ownerOnly:
-    "Shop administrator access is required. Sign in with the account your shop configured.|ଦୋକାନ ପରିଚାଳକ ଖାତାରେ ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|दुकान प्रबंधक खाते से साइन इन करें।",
+    "Sign in with the shopkeeper account.|ଦୋକାନ ପରିଚାଳକ ଖାତାରେ ଲଗ୍ ଇନ୍ କରନ୍ତୁ।|दुकान प्रबंधक खाते से साइन इन करें।",
   budget: "Season budget ₹|ଋତୁ ବଜେଟ୍ ₹|सीज़न बजट ₹",
   remaining: "Budget left|ବଳକା ବଜେଟ୍|बचा बजट",
   overBudget: "Over budget|ବଜେଟ୍ ଠାରୁ ଅଧିକ|बजट से अधिक",
@@ -391,3 +391,9 @@ Object.assign(labels, {
 });
 labels.back = "Back|ପଛକୁ|वापस";
 labels.dueTasks = "Due or overdue tasks|ଆଜିର ଓ ବାକି କାମ|आज के और बकाया काम";
+Object.assign(labels, {
+  pinEstimate:
+    "Estimated for this PIN area. Use GPS for your field.|ପିନ୍ ଅଞ୍ଚଳର ଅନୁମାନ। ଖେତ ପାଇଁ GPS ବ୍ୟବହାର କରନ୍ତୁ।|पिन क्षेत्र का अनुमान। खेत के लिए GPS चुनें।",
+  postalEstimate:
+    "Near this post office. Use GPS for your field.|ଡାକଘର ନିକଟରେ। ଖେତ ପାଇଁ GPS ବାଛନ୍ତୁ।|डाकघर के पास। खेत के लिए GPS चुनें।",
+});

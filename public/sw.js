@@ -10,6 +10,9 @@ const images = [
   "/small.png",
   "/manifest.webmanifest",
   "/towns.json",
+  "/odisha.json",
+  "/weather.webp",
+  "/supplies.webp",
 ];
 self.addEventListener("install", (e) =>
   e.waitUntil(

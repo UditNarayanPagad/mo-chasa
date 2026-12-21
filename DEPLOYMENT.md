@@ -14,7 +14,7 @@ Run the following on a private Linux host with Docker Compose v2. The web app bi
     curl --fail http://127.0.0.1:5190/healthz
     docker compose exec shop node server.mjs catalogue
 
-The last command is optional. It creates 12 enquiry-only listings with no stock claims. A fresh database has no users. The preview credentials are specific to that preview.
+The last command is optional. It creates 24 enquiry-only listings with no stock claims. A fresh database has no users. The preview credentials are specific to that preview.
 
 1. With registration still private, open the site on localhost or through your own HTTPS proxy. Register and independently verify the intended shop owner's email and account. Replace the example address in the following command.
 2. Grant the role from the server console. Sign in again at /admin. Enter real prices, available quantities, business details and reorder levels. Confirm the operational and legal requirements below before accepting requests.
@@ -30,7 +30,7 @@ For other Docker hosts, build the Dockerfile and attach a persistent writable vo
 ## Direct Node install and hosting checks
 
 1. Build with a current Node 24 release, npm and Chromium using the commands in SETUP.md. Keep production data outside the checkout. Back up before updating.
-2. On a persistent Linux host, run as an unprivileged account with a private data directory. A minimal release needs dist, package.json, package-lock.json, server.mjs, schemas.mjs, accounts.mjs, commerce.mjs, ledger.mjs, transfer.mjs, weather-api.mjs and forecast.mjs. Install dependencies with npm ci --omit=dev. Keep all paths relative to the release working directory.
+2. On a persistent Linux host, run as an unprivileged account with a private data directory. A minimal release needs dist, package.json, package-lock.json, server.mjs, schemas.mjs, supplies.mjs, accounts.mjs, commerce.mjs, ledger.mjs, transfer.mjs, weather-api.mjs and forecast.mjs. Install dependencies with npm ci --omit=dev. Keep all paths relative to the release working directory.
 3. Serve one process under a supervisor. Export DATA_DIR and PORT as shown below. Use the optional catalogue command in SETUP.md only if the operator wants unpriced enquiry cards.
 
        DATA_DIR=/srv/mo-chasa/data PORT=5190 npm start
